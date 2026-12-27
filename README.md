@@ -438,8 +438,8 @@ found this way: only send the report to someone you trust.
 ## Installing and updating
 
 **The first time**, the installation page writes the firmware over USB, from Chrome, Edge or Opera on a
-computer, then asks for the Wi-Fi through the same cable. The language chosen there becomes that of the device. On a board that already has this firmware, it keeps
-the settings. GitHub Pages serves it, with the last release.
+computer, then asks for the Wi-Fi through the same cable. The language chosen there becomes that of the device. On a board that already has this firmware, it tells
+its version (from 0.1.1 on) and keeps the settings. GitHub Pages serves it, with the last release.
 
 **Afterwards**, the device asks GitHub for a new version once a day, 3 minutes after it starts at the
 earliest. It then tells in its pages, and installs it when asked to. It can also install it by itself, when

@@ -9,6 +9,7 @@ mod decimals;
 mod guard;
 mod http;
 mod lamp;
+mod mark;
 mod memory;
 mod monitor;
 mod mqtt;
@@ -110,6 +111,7 @@ struct Device {
 fn main() -> Result<(), Box<dyn Error>> {
     esp_idf_svc::sys::link_patches();
     journal::start(Box::new(EspIdfLogger::new(()))).map_err(|e| e.to_string())?;
+    mark::keep();
     info!("version {}, started after: {:?}", meter_app::VERSION, ResetReason::get());
 
     let crash = crash::start();

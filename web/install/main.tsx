@@ -140,7 +140,7 @@ function Panel({ release }: { release: Release | null | undefined }) {
         <h2>{t`Your board`}</h2>
         <div>
           <Row label={board.name}>{t`${board.flash} MB`}</Row>
-          <Row label={t`On it now`}>{board.ours ? 'MeterWink' : t`something else`}</Row>
+          <Row label={t`On it now`}>{!board.ours ? t`something else` : board.version ? `MeterWink ${board.version}` : 'MeterWink'}</Row>
         </div>
         {!board.layout ? <>
           <p class="message"><strong>{t`This board cannot run it`}</strong>{t`It needs an ESP32-S3 with 8 or 16 MB of flash, or an ESP32-CAM.`}</p>

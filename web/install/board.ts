@@ -27,6 +27,8 @@ export interface Board {
   layout: Layout | null;
   /** Whether it has this firmware already, whatever its version: its settings can then stay. */
   ours: boolean;
+  /** Of that firmware, when it tells it: those before 0.1.1 do not. */
+  version: string | null;
 }
 
 const FILES = 'firmware/';
@@ -56,17 +58,56 @@ export async function connect(port: SerialPort, release: Release): Promise<Board
     const name = loader.chip.CHIP_NAME, chip = name.toLowerCase().replace('-', '');
     const flash = parseInt(await loader.detectFlashSize() ?? '0');
     const layout = release.boards[chip]?.findLast(layout => layout.flash <= flash) ?? null;
-    const table = layout?.parts.find(part => part.at === PARTITIONS);
+    const part = layout?.parts.find(part => part.at === PARTITIONS);
+    const table = part && { data: await file(part.file) };
     let ours = false;
     if (table) {
-      const wanted = await file(table.file), found = await loader.readFlash(PARTITIONS, wanted.length);
+      const wanted = table.data, found = await loader.readFlash(PARTITIONS, wanted.length);
       ours = wanted.every((byte, i) => byte === found[i]);
     }
-    return { loader, name, flash, layout, ours };
+    const version = ours ? await versionOn(table!.data, (at, size) => loader.readFlash(at, size)).catch(() => null) : null;
+    return { loader, name, flash, layout, ours, version };
   } catch (error) {
     await transport.disconnect().catch(() => {});
     throw error;
   }
+}
+
+/** Where the firmware writes `MeterWink <version>` in its file: see `firmware/device/src/mark.rs`. */
+const MARK = 0x120;
+const NAME = 'MeterWink ';
+
+/**
+ * The version of the firmware that the board starts. `table` is its partition table, and `read` gives a part of
+ * its flash. Null when that firmware does not tell its version.
+ */
+export async function versionOn(table: Uint8Array, read: (at: number, size: number) => Promise<Uint8Array>): Promise<string | null> {
+  const view = new DataView(table.buffer, table.byteOffset, table.byteLength);
+  // By subtype: 0 tells which firmware starts, 0x10 and 0x11 are the two places for one.
+  const places = new Map<number, number>();
+  for (let at = 0; at + 32 <= table.length && view.getUint16(at, true) === 0x50aa; at += 32) {
+    const type = table[at + 2]!, subtype = table[at + 3]!;
+    if (type === 1 && subtype === 0 || type === 0 && subtype >= 0x10) places.set(subtype, view.getUint32(at + 4, true));
+  }
+  const choice = places.get(0), first = places.get(0x10), second = places.get(0x11);
+  if (first === undefined) return null;
+  let place = first;
+  if (choice !== undefined && second !== undefined) {
+    // Two copies, a sector each. The one with the highest number wins; odd numbers are the first place.
+    let last = 0;
+    for (const copy of [0, 0x1000]) {
+      const entry = await read(choice + copy, 32), fields = new DataView(entry.buffer, entry.byteOffset, 32);
+      const number = fields.getUint32(0, true), state = fields.getUint32(24, true);
+      // Empty, or a firmware that did not work.
+      if (number === 0xffffffff || number === 0 || state === 3 || state === 4) continue;
+      if (number > last) last = number;
+    }
+    if (last && last % 2 === 0) place = second;
+  }
+  const mark = new TextDecoder().decode(await read(place + MARK, 32));
+  if (!mark.startsWith(NAME)) return null;
+  const version = mark.slice(NAME.length).split('\0')[0]!;
+  return /^[\d.]{1,20}$/.test(version) ? version : null;
 }
 
 /** `progress` from 0 to 1, or null while the flash is erased, which does not tell how far it is. */
