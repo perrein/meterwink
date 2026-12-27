@@ -1,0 +1,27 @@
+# ESP32-S3 with 8 MB of PSRAM on eight lines, and 16 MB of flash. `tools/release.py` also makes what boards with 8 MB need.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+# Photos and models are read from the PSRAM and the flash through this cache.
+CONFIG_ESP32S3_DATA_CACHE_64KB=y
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
+# After a crash, the state of all threads stays in the flash for a debugger.
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
+# The firmware is copied to the PSRAM at start, which is several times faster than the flash. The chip then also goes on
+# working while something is stored in the flash.
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
+CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
+# The other cameras in colour. All but the first two leave the JPEG to the chip.
+CONFIG_NT99141_SUPPORT=y
+CONFIG_MEGA_CCM_SUPPORT=y
+CONFIG_OV7670_SUPPORT=y
+CONFIG_OV7725_SUPPORT=y
+CONFIG_GC2145_SUPPORT=y
+CONFIG_GC032A_SUPPORT=y
+CONFIG_GC0308_SUPPORT=y
+CONFIG_BF3005_SUPPORT=y
+CONFIG_BF20A6_SUPPORT=y
+CONFIG_SC030IOT_SUPPORT=y
+CONFIG_HM1055_SUPPORT=y

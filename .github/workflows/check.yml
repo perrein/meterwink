@@ -1,0 +1,41 @@
+# Tests each change, without a board.
+name: Check
+# The actions are named by their commit: a version number can be moved to other code.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # The firmware has the web interface in it.
+      - run: npm ci && npm run build && npm run build:install
+        working-directory: web
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: check-${{ hashFiles('Cargo.lock') }}
+      - run: cargo fmt --check
+      # `--locked`: with the libraries that were tried, not newer ones.
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # A test opens port 81, as the device does: Linux keeps the ports under 1024 for the administrator.
+      - run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80
+      - run: cargo test --locked --workspace

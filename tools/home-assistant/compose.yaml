@@ -1,0 +1,36 @@
+# A Home Assistant to try the meter with, apart from the real one. See start.py.
+name: meter-test
+services:
+  mqtt:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    # The board connects to it: open to the local network, with a password.
+    ports: ["1883:1883"]
+    environment: [MQTT_USER, MQTT_PASSWORD]
+    configs:
+      - source: mosquitto
+        target: /mosquitto/config/mosquitto.conf
+    command:
+      - sh
+      - -c
+      - |
+        rm -f /tmp/passwords
+        mosquitto_passwd -b -c /tmp/passwords "$$MQTT_USER" "$$MQTT_PASSWORD"
+        chown mosquitto:mosquitto /tmp/passwords
+        exec mosquitto -c /mosquitto/config/mosquitto.conf
+  home-assistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    restart: unless-stopped
+    depends_on: [mqtt]
+    # Only from this computer.
+    ports: ["127.0.0.1:8123:8123"]
+    environment: { TZ: Europe/Paris }
+    volumes: ["home-assistant:/config"]
+configs:
+  mosquitto:
+    content: |
+      listener 1883
+      allow_anonymous false
+      password_file /tmp/passwords
+volumes:
+  home-assistant:

@@ -1,0 +1,13 @@
+[package]
+name = "meter-core"
+description = "Turns what the models see into a meter value"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+libm.workspace = true
+
+[lints]
+workspace = true

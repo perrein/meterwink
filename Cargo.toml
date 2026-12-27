@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+members = ["firmware/app", "firmware/core", "firmware/jpeg", "firmware/ocr", "firmware/reader", "firmware/vision"]
+# Built for the ESP32, with its own compiler.
+exclude = ["firmware/device"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license-file = "LICENSE.md"
+publish = false
+
+[workspace.dependencies]
+bytemuck = "1"
+flate2 = "1"
+zopfli = { version = "0.8.4", default-features = false, features = ["std", "gzip"] }
+libm = "0.2"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zune-jpeg = { version = "0.5", default-features = false, features = ["std"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+# Fast enough for the tests, with overflow checks.
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+lto = true
+codegen-units = 1

@@ -1,0 +1,14 @@
+# ESP32-CAM: 4 MB of flash, 4 MB of PSRAM.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_SPIRAM_SPEED_40M=y
+# Not 240: many of these boards then lack power.
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_160=y
+# Only for memories of 8 MB.
+CONFIG_SPIRAM_BANKSWITCH_ENABLE=n
+
+# What ESP-IDF says of its problems takes 100 KB of texts, and only shows on the serial port. Their codes
+# are in the log of the firmware, which stays whole.
+CONFIG_LOG_DEFAULT_LEVEL_WARN=n
+CONFIG_LOG_DEFAULT_LEVEL_NONE=y
+# A cheap camera found on copies of the ESP32-CAM, sold as "RHYX M21-45". The chip makes its JPEG. No room for others.
+CONFIG_GC2145_SUPPORT=y

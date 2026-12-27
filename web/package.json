@@ -1,0 +1,24 @@
+{
+  "name": "meter-web",
+  "private": true,
+  "license": "SEE LICENSE IN ../LICENSE.md",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run check && vite build",
+    "dev:install": "vite --config vite.install.config.ts",
+    "build:install": "npm run check && vite build --config vite.install.config.ts",
+    "check": "tsc && node texts.mjs"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/w3c-web-serial": "^1.0.9",
+    "esptool-js": "^0.7.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

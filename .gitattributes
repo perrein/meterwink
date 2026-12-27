@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.golden binary
+*.tflite binary
+*.webp binary
+*.png binary
+*.jpg binary
+*.woff2 binary
+*.der binary

@@ -1,0 +1,28 @@
+# Looks for known flaws in the libraries: when they change, and every week, since flaws are found later.
+name: Audit
+
+on:
+  push:
+    branches: [main]
+    paths: ['**/Cargo.lock', 'web/package-lock.json', 'osv-scanner.toml']
+  pull_request:
+    paths: ['**/Cargo.lock', 'web/package-lock.json', 'osv-scanner.toml']
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: google/osv-scanner-action/osv-scanner-action@b063649de1d90608953d3544d68935524358a428 # v2.8.1
+        with:
+          scan-args: |-
+            --config=osv-scanner.toml
+            --lockfile=Cargo.lock
+            --lockfile=firmware/device/Cargo.lock
+            --lockfile=web/package-lock.json

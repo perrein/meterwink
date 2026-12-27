@@ -1,0 +1,7 @@
+# 4 MB of flash. The firmware must start at a multiple of 64K: `nvs` is as large as this allows.
+# Name,   Type, SubType, Offset, Size, Flags
+nvs,      data, nvs,           , 0x5000,
+otadata,  data, ota,           , 0x2000,
+ota_0,    app,  ota_0,         , 1920K,
+ota_1,    app,  ota_1,         , 1920K,
+storage,  data, littlefs,      , 192K,

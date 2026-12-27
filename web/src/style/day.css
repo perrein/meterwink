@@ -1,0 +1,100 @@
+/* The stage */
+.stage { gap: 0; background: var(--deep); color: #fff; }
+.stage header { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem 1.5rem; }
+.stage header p { margin-top: .125rem; color: var(--mist); }
+.stage .soft { color: var(--mist); }
+.day { position: relative; flex: 1; min-width: 0; }
+.day > header { position: relative; z-index: 1; padding: 1.25rem 1.25rem 0 1.5rem; pointer-events: none; }
+.day > header button { pointer-events: auto; }
+@media (min-width: 60rem) { .stage header > .segments { min-width: 16rem; } .past header > .segments { flex: 0 0 16rem; margin-left: auto; } }
+@media (max-width: 59.99rem) { .past header > .segments { flex: 1 0 100%; } }
+.meter .stage { position: relative; height: clamp(30rem, 100dvh - 17rem, 42rem); }
+.meter .stage.first { height: auto; }
+.stream { position: absolute; inset: 0; }
+.stream svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stream path, .bend path, .thread path { fill: var(--water); }
+/* The drawing keeps its size, for its middle to stay where the tank expects it. */
+.stream.across svg { height: 27.5rem; pointer-events: none; }
+.hours { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.hours button { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; padding: 0; border-radius: 0; background: none; color: #fff; font-weight: 400; }
+.hours button:active { transform: none; }
+.hours button:focus-visible { outline-offset: -3px; }
+.hours .on { background: rgb(191 227 247 / .16); }
+.hours span { position: absolute; left: 1.5rem; top: -.625rem; font-size: .875rem; line-height: 1.25rem; color: var(--water); }
+.hours b { position: absolute; left: calc(50% + var(--half) + .625rem); top: 50%; translate: 0 -50%; white-space: nowrap; }
+.hours b.left { left: auto; right: calc(50% + var(--half) + .625rem); }
+/* The first hours are under the title. */
+.meter .stream:not(.across) { top: 6.875rem; }
+/* The sentence has the whole width, under the button. */
+@media (max-width: 59.99rem) {
+  .meter .day > header { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 1rem; }
+  .meter .day > header > div:not(.segments) { display: contents; }
+  .meter .day > header p { grid-area: 2 / 1 / auto / -1; }
+  .meter .day > header .segments { grid-column: 1 / -1; margin-top: .75rem; }
+  .meter .stage:has(.day .segments) { height: clamp(33.75rem, 100dvh - 13.25rem, 45.75rem); }
+  .meter .stage:has(.day .segments) .stream { top: 11.25rem; }
+}
+
+/* What is written in the tank is always under water: it is never empty. */
+.tank { --floor: 9rem; --usual: 5rem; position: relative; flex: none; height: 14.5rem; }
+.water { position: absolute; inset: auto 0 0; height: var(--level); display: flex; flex-direction: column; justify-content: flex-end; padding: 0 1.5rem 1.125rem; background: var(--water); color: #0b2a5b; transition: height .9s cubic-bezier(.2, .8, .3, 1); }
+.water > p:last-child { margin-top: .25rem; font-weight: 600; }
+.water .figure b { margin: 0; font-size: min(5.5rem, 21vw); letter-spacing: -.01em; }
+.fall { position: absolute; left: calc(50% - 9 / 390 * 100%); width: calc(18 / 390 * 100%); top: -1px; bottom: calc(var(--level) - 1px); background: var(--water); }
+.mark { position: absolute; z-index: 1; left: 78%; right: 0; border-top: 2px dashed var(--rim); }
+.mark p { position: absolute; right: 1.25rem; bottom: .25rem; font-size: .875rem; line-height: 1.3; text-align: right; color: var(--mist); white-space: nowrap; }
+.mark strong { display: block; color: #fff; }
+.bend { display: none; }
+
+@media (min-width: 60rem) {
+  .meter .stage { --middle: 12.8125rem; flex-direction: row; height: 27.5rem; }
+  .day > header { padding: 1rem 2.5rem 0; }
+  .stage h1 { font-size: 2.75rem; line-height: 1.1; }
+  .stage header p { font-size: 1.125rem; margin-top: .375rem; }
+  .hours { flex-direction: row; }
+  .hours span { left: 0; top: auto; bottom: 1.375rem; font-size: .9375rem; white-space: nowrap; }
+  .hours button:first-child span { left: 2.5rem; }
+  .hours b { left: 50%; top: calc(var(--middle) + var(--half) + .5rem); translate: -50% 0; font-size: 1.0625rem; }
+  .hours b.inside { top: var(--middle); translate: -50% -50%; color: #0b2a5b; }
+  .meter .stream { top: 0; }
+  .tank { --floor: 10rem; --usual: 4.25rem; flex: 0 0 23.75rem; height: auto; background: var(--dark); }
+  .water { padding: 0 1.75rem 1.375rem; }
+  .water .figure b { font-size: 6rem; line-height: 1; }
+  .mark { left: 0; }
+  .mark p { right: 1.75rem; bottom: .5rem; font-size: 1rem; }
+  .mark strong { font-size: 1.125rem; }
+  /* The bend ends where the fall starts. */
+  .bend { display: block; position: absolute; right: 17.8125rem; top: calc(var(--middle) - .9375rem); width: 6rem; height: 4.5rem; }
+  .fall { left: 3.8125rem; width: 1.125rem; top: calc(var(--middle) + 3.5rem); }
+}
+
+/* A low window: the day and the week share the height, for the page to fit. */
+@media (min-width: 60rem) and (max-height: 54.4rem) {
+  .meter .stage:not(.first) { --stage: clamp(24.5rem, 100dvh - 21.125rem, 27.5rem); height: var(--stage); }
+  .meter .tank { --floor: 8.5rem; --usual: calc(var(--stage) - 21.75rem); }
+  .meter .water .figure b { font-size: 4.75rem; }
+  .meter .week { height: clamp(8.875rem, 100dvh - 39.75rem, 13.5rem); }
+  .meter .readings :is(th, td) { height: 2.25rem; }
+}
+
+/* A phone on its side: the day has to fit in what is left of the height. */
+@media (min-width: 40rem) and (max-width: 59.99rem) and (max-height: 30rem) {
+  .meter .stage:not(.first), .meter .stage:has(.day .segments) { height: max(18rem, 100dvh); }
+  main:has(> .strip) .stage:not(.first) { height: max(18rem, 100dvh - 3rem); }
+  .meter .day > header { padding-top: .875rem; grid-template-columns: auto 1fr auto; }
+  .meter .day > header p { grid-area: 1 / 2; margin: 0; }
+  .meter .stage .stream:not(.across) { top: 4.75rem; }
+  .meter .stage:has(.day .segments) .stream { top: 8.75rem; }
+  .hours span { font-size: .8125rem; }
+  .tank { --floor: 5rem; --usual: 1.5rem; height: 7.5rem; }
+  .water { flex-direction: row; align-items: baseline; justify-content: space-between; padding-bottom: .5rem; }
+  .water .figure b { font-size: 3.25rem; }
+  .mark { left: 70%; }
+}
+
+.blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr)); gap: 2rem 3.5rem; align-items: start; padding: 1.25rem 1.5rem 2rem; }
+.blocks.half { grid-template-columns: repeat(auto-fit, minmax(min(32rem, 100%), 1fr)); }
+.blocks > section { gap: .75rem; }
+.blocks > .message { margin: 0; }
+@media (min-width: 60rem) { .blocks { padding: 1.875rem 2.5rem 1.375rem; } h2 { font-size: 1.375rem; } }
+@media (min-width: 60rem) and (max-height: 54.4rem) { .blocks { padding-block: 1.25rem; } }

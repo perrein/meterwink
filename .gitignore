@@ -1,0 +1,10 @@
+target/
+.venv/
+sdkconfig
+.embuild/
+backup/
+node_modules/
+web/dist/
+web/install/dist/
+web/install/public/firmware/
+__pycache__/

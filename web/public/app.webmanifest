@@ -1,0 +1,11 @@
+{
+  "name": "MeterWink",
+  "short_name": "MeterWink",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#17479e",
+  "theme_color": "#17479e",
+  "icons": [
+    { "src": "/touch.png", "sizes": "192x192", "type": "image/png" }
+  ]
+}

@@ -1,0 +1,90 @@
+// German texts, by English text.
+import type { Texts } from './fr';
+
+const german: Texts = {
+  'Install the meter reader': 'Installiere den Zählerleser',
+  'On an ESP32 board with a camera, with a USB cable and this page. Nothing to download.':
+    'Auf einem ESP32-Board mit Kamera, mit einem USB-Kabel und dieser Seite. Du musst nichts herunterladen.',
+  'Three steps': 'Drei Schritte',
+  'Install': 'Installieren',
+  'The board gets its firmware in about a minute.': 'Das Board bekommt sein Programm in etwa einer Minute.',
+  'Wi-Fi': 'WLAN',
+  'You choose your network here, still through the cable.': 'Du wählst hier dein Netzwerk, weiter über das Kabel.',
+  'Set up': 'Einrichten',
+  'The page of the device then opens, to frame your meter.': 'Dann öffnet sich die Seite des Geräts, und du rahmst deinen Zähler ein.',
+
+  'Connect the board': 'Schließ das Board an',
+  'With a USB cable that also carries data.': 'Mit einem USB-Kabel, das auch Daten überträgt.',
+  'Choose the board': 'Board wählen',
+  'Version {0}': 'Version {0}',
+  'This browser cannot reach USB': 'Dieser Browser hat keinen Zugriff auf USB',
+  'Open this page in Chrome, Edge or Opera, on a computer.': 'Öffne diese Seite in Chrome, Edge oder Opera, an einem Computer.',
+  'The board is not in the list': 'Das Board steht nicht in der Liste',
+  'Try another cable: many only charge.': 'Probier ein anderes Kabel: Viele können nur laden.',
+  'If the board has two USB connectors, use the one marked UART, COM or TTL.':
+    'Hat das Board zwei USB-Anschlüsse, nimm den mit der Aufschrift UART, COM oder TTL.',
+  'On Windows and Mac, the CH340 chip may need its driver.': 'Unter Windows und auf dem Mac braucht der Chip CH340 eventuell einen Treiber.',
+  'An ESP32-CAM has no USB: put it on its ESP32-CAM-MB base.': 'Eine ESP32-CAM hat kein USB: Steck sie auf ihr Basisboard ESP32-CAM-MB.',
+  'The firmware is not on this page yet': 'Das Programm ist noch nicht auf dieser Seite',
+  'Come back once the first version is out.': 'Komm wieder, wenn die erste Version da ist.',
+
+  'Looking at the board…': 'Board wird geprüft…',
+  'The board did not answer': 'Das Board hat nicht geantwortet',
+  'Close the other programs that use it. Then hold its BOOT button, and try again.':
+    'Schließ die anderen Programme, die es benutzen. Halte dann seine BOOT-Taste gedrückt und versuch es noch einmal.',
+  'Try again': 'Noch einmal',
+  'Your board': 'Dein Board',
+  '{0} MB': '{0}\u00a0MB',
+  'On it now': 'Aktuell installiert',
+  'something else': 'etwas anderes',
+  'This board cannot run it': 'Dieses Board ist nicht geeignet',
+  'It needs an ESP32-S3 with 8 or 16 MB of flash, or an ESP32-CAM.': 'Du brauchst einen ESP32-S3 mit 8 oder 16\u00a0MB Flash oder eine ESP32-CAM.',
+  'Choose another board': 'Anderes Board wählen',
+  'Install version {0}': 'Version {0} installieren',
+  'All that is on the board will be erased.': 'Alles, was auf dem Board ist, wird gelöscht.',
+  'Update to version {0}': 'Auf Version {0} aktualisieren',
+  'The settings, the value and the history stay.': 'Einstellungen, Wert und Verlauf bleiben erhalten.',
+  'Other choices': 'Andere Möglichkeiten',
+  'Only choose the Wi-Fi': 'Nur das WLAN wählen',
+  'Erase everything and install': 'Alles löschen und installieren',
+  'Erase the settings and the history?': 'Einstellungen und Verlauf löschen?',
+  'The board then starts as a new one. This cannot be undone.': 'Das Board startet dann wie neu. Das lässt sich nicht rückgängig machen.',
+
+  'Installing': 'Installation',
+  'Preparing the memory…': 'Speicher wird vorbereitet…',
+  'Leave the cable in.': 'Lass das Kabel stecken.',
+  'The installation stopped': 'Die Installation wurde abgebrochen',
+  'Nothing is broken: connect the board again and start over.': 'Nichts ist kaputt: Schließ das Board wieder an und fang von vorn an.',
+
+  'The board is starting…': 'Das Board startet…',
+  'It is on {0}. Which one do you want to use?': 'Es ist mit {0} verbunden. Welches Netzwerk möchtest du nutzen?',
+  'Choose your Wi-Fi': 'Wähle dein WLAN',
+  'The board only sees 2.4 GHz networks.': 'Das Board sieht nur Netzwerke mit 2,4\u00a0GHz.',
+  'Join {0}': 'Mit {0} verbinden',
+  'The board is joining {0}…': 'Das Board verbindet sich mit {0}…',
+  '{0} did not work': '{0} hat nicht funktioniert',
+  'Check the password and try again.': 'Prüfe das Passwort und versuch es noch einmal.',
+  'Continue without Wi-Fi': 'Ohne WLAN fortfahren',
+  'It is ready': 'Alles bereit',
+  'You can pull the cable out and put the board in front of the meter, with any USB charger.':
+    'Du kannst das Kabel abziehen und das Board vor den Zähler stellen. Als Stromquelle passt jedes USB-Ladegerät.',
+  'Open the device': 'Gerät öffnen',
+  'Its address is {0}, or meter.local.': 'Seine Adresse ist {0} oder meter.local.',
+  'This computer has to be on the same network.': 'Dieser Computer muss im selben Netzwerk sein.',
+  'One last step': 'Noch ein Schritt',
+  'With a phone or a computer, join the Wi-Fi network “Meter”, then open {0}.':
+    'Verbinde ein Handy oder einen Computer mit dem WLAN „Meter“ und öffne dann {0}.',
+  'Install another board': 'Weiteres Board installieren',
+
+  'What you need': 'Was du brauchst',
+  'ESP32-S3 with a camera': 'ESP32-S3 mit Kamera',
+  'The recommended one: reads in 4 seconds. Take “N16R8” or “N8R8”, often sold as “ESP32-S3 WROOM CAM”.': 'Unsere Empfehlung: liest in 4 Sekunden ab. Nimm „N16R8“ oder „N8R8“, oft als „ESP32-S3 WROOM CAM“ verkauft.',
+  'Other boards': 'Andere Boards',
+  'XIAO ESP32S3 Sense, M5Stack Unit CamS3, DFRobot AI CAM, Waveshare ESP32-S3-ETH, Freenove ESP32-WROVER CAM, ESP-EYE and M5Stack Camera: the device recognizes them by itself.': 'XIAO ESP32S3 Sense, M5Stack Unit CamS3, DFRobot AI CAM, Waveshare ESP32-S3-ETH, Freenove ESP32-WROVER CAM, ESP-EYE und M5Stack Camera: Das Gerät erkennt sie selbst.',
+  'AI-Thinker ESP32-CAM': 'AI-Thinker ESP32-CAM',
+  'Cheaper, and slower.': 'Günstiger und langsamer.',
+  'Afterwards, no cable': 'Danach ohne Kabel',
+  'The device finds the next versions by itself, and installs them from its page.':
+    'Das Gerät findet die nächsten Versionen von selbst und installiert sie von seiner Seite aus.',
+};
+export default german;

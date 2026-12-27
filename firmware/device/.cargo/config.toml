@@ -1,0 +1,37 @@
+[build]
+# The ESP32-S3 boards. For the ESP32-CAM: --target xtensa-esp32-espidf
+target = "xtensa-esp32s3-espidf"
+
+# `otadata` tells which firmware to start: without erasing it, the board could keep starting one
+# installed over the network.
+[target.xtensa-esp32-espidf]
+linker = "ldproxy"
+runner = "espflash flash --monitor --erase-parts otadata --partition-table partitions.csv"
+rustflags = [
+    "--cfg", "espidf_time64",
+    # Chips before revision 3 can read wrong data from PSRAM. ESP-IDF works around it in
+    # the C code; this does the same in the Rust code.
+    "-C", "llvm-args=-mfix-esp32-psram-cache-issue",
+    "-Z", "location-detail=none",
+]
+
+[target.xtensa-esp32s3-espidf]
+linker = "ldproxy"
+runner = "espflash flash --monitor --erase-parts otadata --partition-table partitions_16mb.csv"
+rustflags = [
+    "--cfg", "espidf_time64",
+    # Errors then have no source line, but still the address that leads to it.
+    "-Z", "location-detail=none",
+]
+
+[unstable]
+build-std = ["std", "panic_abort"]
+# `backtrace`, which is usual, is left out: it is large, and the board has no symbols to show.
+build-std-features = ["optimize_for_size"]
+
+[env]
+ESP_IDF_VERSION = "v5.5.5"
+ESP_IDF_TOOLS_INSTALL_DIR = "global"
+# Windows only accepts a short build folder: set CARGO_TARGET_DIR to one, such as C:\mt.
+# The build then needs to be told where the project is.
+CARGO_WORKSPACE_DIR = { value = "", relative = true }

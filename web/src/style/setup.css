@@ -1,0 +1,88 @@
+/* The setup */
+.setup { gap: 0; }
+.setup-head { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; }
+.steps { display: flex; gap: .5rem; }
+.steps li { flex: 1; }
+.steps button { width: 100%; justify-content: flex-start; min-height: 2.75rem; padding: .25rem 0; border-top: .375rem solid var(--line); border-radius: .1875rem; background: none; color: var(--soft); font-weight: 400; }
+.steps .done button { border-color: var(--main); color: var(--ink); }
+.steps [aria-current] { font-weight: 600; }
+.work { display: flex; flex-direction: column; gap: 1.25rem; padding: 0 1.5rem; }
+/* What goes on, under the thumb. */
+/* What was changed and not saved, above the pages of a phone */
+/* Upwards: from the side, the page would become wider. */
+@keyframes enter { from { opacity: 0; transform: translateY(1rem); } }
+.save-bar { position: sticky; bottom: 1rem; z-index: 2; display: flex; align-items: center; gap: .625rem; padding: .75rem .75rem .75rem 1.25rem; border-radius: .5rem; background: var(--dark); color: #fff; animation: enter .2s cubic-bezier(.2, .8, .2, 1); }
+.save-bar p { flex: 1; font-weight: 600; }
+.save-bar button { flex: none; background: rgb(191 227 247 / .16); color: #fff; }
+.save-bar .main { background: var(--water); color: #0b2a5b; }
+@media (max-width: 59.99rem) { .save-bar { bottom: calc(4.75rem + env(safe-area-inset-bottom)); margin: 0 -.75rem; padding: .625rem .625rem .625rem 1rem; } .save-bar button { padding-inline: .875rem; } }
+@media (min-width: 40rem) and (max-width: 59.99rem) and (max-height: 30rem) { .save-bar { bottom: .75rem; } }
+/* What can be connected */
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .625rem; }
+.choices button { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: .125rem; padding: .875rem 1rem; text-align: left; font-weight: 400; }
+.choices small { line-height: 1.35; }
+/* Steps to follow */
+.how { counter-reset: step; display: flex; flex-direction: column; gap: .75rem; }
+.how li { counter-increment: step; display: flex; align-items: center; gap: .875rem; }
+.how li::before { content: counter(step); flex: none; display: grid; place-content: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--pale); color: var(--on-pale); font-weight: 600; }
+.dock { display: flex; gap: .625rem; }
+.dock > * { flex: 1; }
+@media (max-width: 59.99rem) {
+  .work { flex: 1; }
+  .dock { position: sticky; bottom: 0; z-index: 2; order: 9; margin: auto -1.5rem 0; padding: .75rem 1.5rem calc(.75rem + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--line); }
+  .work > .view-side { display: contents; }
+  .work > .panel { display: contents; }
+  .work.check > .panel { display: flex; padding-bottom: 1.5rem; }
+}
+/* On its side, a phone shows the whole photo, and what is asked beside it. */
+@media (min-width: 40rem) and (max-width: 59.99rem) and (max-height: 30rem) {
+  .work:not(.check) { display: grid; grid-template-columns: min(56%, (100dvh - 4.25rem) * 4 / 3) minmax(0, 1fr); gap: 1rem 1.5rem; align-items: start; align-content: start; }
+  .work > .view-side > * { grid-column: 1 / -1; }
+  .work > .view-side > .view { grid-column: 1; position: sticky; top: 3.5rem; margin: 0; }
+  .work:not(.check) > .panel { display: flex; grid-column: 2; }
+  .work:not(.check) .dock { margin: 0; padding-inline: 0; }
+}
+/* The photo stays in sight while its frames change, where there is room for both. */
+@media (max-width: 59.99rem) and (min-height: 42rem) {
+  .work .view { position: sticky; top: 3.5rem; z-index: 1; }
+}
+.view-side { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+.view-side .counter { --most: 4rem; }
+.view { position: relative; margin: 0 -1.5rem; overflow: hidden; background: #0e1b33; }
+.view canvas { display: block; width: 100%; height: auto; }
+.view p { position: absolute; inset: 0; display: grid; place-content: center; padding: 1rem; text-align: center; color: #fff; background: rgb(14 27 51 / .7); }
+.edit { cursor: crosshair; touch-action: none; scroll-margin-top: 4rem; }
+.panel { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+.view p button { margin-top: 1rem; justify-self: center; }
+.view canvas.pan { cursor: grab; touch-action: none; }
+.view canvas.pan:active { cursor: grabbing; }
+dialog .view { margin: 0; position: relative; }
+@media (min-width: 60rem) {
+  .setup-head h1 { flex: none; font-size: 2.125rem; }
+  .steps { flex: 0 1 28rem; }
+  .dock { flex-direction: column; }
+  .check .dock { flex-direction: row; }
+  /* What to do next stays in sight in a low window. */
+  .work:not(.check) .dock { position: sticky; bottom: 0; z-index: 2; margin-block: -.5rem; padding-block: .5rem 1rem; background: var(--paper); }
+  .work { display: grid; grid-template-columns: min(100% - 24rem, 58rem, (100dvh - 12rem) * 4 / 3) minmax(21rem, 34rem); gap: 2rem 3rem; align-items: start; padding: 1.5rem 2.5rem 1.75rem; }
+  .view { margin: 0; }
+  .view-side { position: sticky; top: 1rem; gap: 1.125rem; }
+  .check .view-side { position: static; }
+}
+.contents { display: flex; align-items: flex-start; gap: .25rem; }
+.contents canvas { flex: 1 1 0; min-width: 0; max-width: 3.25rem; border-radius: .25rem; border-bottom: .3125rem solid var(--drum); }
+.needles { display: flex; flex-direction: column; gap: .625rem; padding-block: .25rem .875rem; }
+.dial-choice { flex-wrap: wrap; gap: .5rem; }
+.dial-choice button { position: relative; width: 4rem; height: 4rem; min-height: 0; padding: 0; border-radius: 50%; background: none; }
+.dial-choice canvas { width: 100%; max-width: none; height: 100%; border: .1875rem solid var(--line); border-radius: 50%; }
+.dial-choice [aria-pressed=true] canvas { border-color: var(--brass); }
+.dial-choice span { position: absolute; top: -.125rem; left: -.125rem; display: grid; place-content: center; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: var(--brass); color: var(--on-brass); font-size: .8125rem; font-weight: 600; }
+.panel > section { gap: .75rem; }
+.contents .red { border-color: var(--red); }
+.sharpness { display: grid; grid-template-columns: 1fr auto; gap: .375rem; font-weight: 600; }
+.sharpness strong { color: var(--soft); }
+.sharpness div { grid-column: 1 / -1; height: .75rem; background: var(--pale); overflow: hidden; }
+.sharpness i { display: block; height: 100%; transform-origin: left; background: var(--brass); transition: transform .15s linear, background .15s; }
+.sharpness .good { background: var(--bar-on); }
+.live { position: absolute; top: .75rem; left: .75rem; padding: .125rem .625rem; border-radius: .25rem; background: rgb(14 27 51 / .8); color: #fff; font-size: .875rem; font-weight: 600; }
+.live::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-right: .375rem; border-radius: 50%; background: #ff6b5e; animation: busy .6s ease-in-out infinite alternate; }

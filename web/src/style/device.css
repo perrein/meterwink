@@ -1,0 +1,122 @@
+/* A menu, and what it opens */
+/* The logo and the name. The window has the colour of what is behind, and the wink a red that shows on it. */
+.brand { --window: var(--paper); --wink: var(--red); display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; color: var(--ink); font-weight: 700; text-decoration: none; }
+.brand svg { flex: none; width: 1.75rem; height: 1.75rem; }
+.brand .window { fill: var(--window); }
+.brand .wink { fill: none; stroke: var(--wink); stroke-width: 5; stroke-linecap: round; }
+@media (prefers-color-scheme: dark) { .brand { --wink: #ff6470; } }
+.says-first .between { margin-bottom: 1.5rem; }
+.says-first .brand { --window: var(--dark); --wink: #ff6470; color: #fff; font-size: 1.25rem; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
+.head > div { flex: 1; }
+.head .soft { margin-top: .375rem; }
+.menu-side { padding: 1.25rem 1.5rem 1.5rem; }
+.menu { display: flex; flex-direction: column; gap: 1.5rem; }
+.menu-side .menu { padding-top: 1.25rem; }
+.menu h2 { margin-bottom: .375rem; }
+.menu a { display: flex; align-items: center; gap: .625rem; min-height: 3.125rem; border-top: 1px solid var(--line); color: var(--ink); font-weight: 400; text-decoration: none; }
+.menu a strong { flex: 1; }
+.menu a span { color: var(--soft); font-size: .9375rem; text-align: right; }
+.menu a .tag { display: flex; align-items: center; gap: .5rem; padding: 0; background: none !important; color: var(--ink) !important; }
+.menu a .tag::before { content: ""; width: .625rem; height: .625rem; border-radius: .125rem; background: var(--brass); }
+.menu a[aria-current] .tag { color: inherit !important; }
+.menu .icon { width: 1.125rem; height: 1.125rem; color: var(--soft); }
+.setting { display: flex; flex-direction: column; gap: 1.25rem; padding: 0 1.5rem 2rem; }
+.setting > .topbar + .soft { margin-top: -.75rem; }
+.setting > section + section { margin-top: 1rem; }
+.setting form:not(.inline) { display: flex; flex-direction: column; gap: 1rem; }
+.setting form:not(.inline) > button { align-self: flex-start; }
+@media (max-width: 59.99rem) { .setting form:not(.inline) > button { align-self: stretch; } }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 1.5rem 4rem; align-items: start; }
+.reference { display: grid; gap: 1.5rem 2.25rem; align-items: start; }
+.tight { gap: .625rem; }
+.tight a:not(.button) { min-height: 2.75rem; display: flex; align-items: center; }
+.tight .soft { margin-top: .5rem; }
+@media (min-width: 60rem) { .reference, .two { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+@media (min-width: 60rem) {
+  .ladder li { min-height: 5.75rem; }
+  .split { flex: 1; display: grid; grid-template-columns: 23rem minmax(0, 1fr); }
+  .menu-side, .readings-list { padding: 1.625rem 1.5rem 1.5rem 2.5rem; background: var(--pale); }
+  .menu-side .menu { padding: 0; }
+  .menu { gap: 1rem; }
+  .menu h2 { font-size: 1.125rem; margin-bottom: .25rem; }
+  .readings-list h2 { font-size: 1.25rem; margin-bottom: .5rem; }
+  .menu a { min-height: 2.5rem; margin: 0 -.875rem; padding: 0 .875rem; border: 0; border-radius: .5rem; }
+  .menu a:not([aria-current]):hover { background: color-mix(in srgb, var(--main) 10%, transparent); }
+  .menu a[aria-current] { background: var(--main); color: var(--on-main); }
+  .menu a[aria-current] span { color: inherit; }
+  .menu .icon { display: none; }
+  /* The same two columns on all pages: what is set, and what it does. */
+  .setting { --all: min(100%, 70rem); --form: calc((var(--all) - 3rem) * .6); padding: 2.125rem 3.5rem 2.5rem; }
+  .setting > * { max-width: var(--all); }
+  .setting > .soft, .head .soft { font-size: 1rem; }
+  .setting h1, .work h1 { font-size: 2.125rem; }
+  .setting > section:not(.beside) { max-width: max(var(--form), min(100%, 36rem)); }
+}
+@media (min-width: 76rem) { .setting .beside, .setting .two, .setting .reference { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.5rem 3rem; } }
+.beside, .pair { display: grid; gap: 1.5rem; align-items: start; }
+.beside > div, .aside { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.aside { padding: 1.25rem; border-radius: .5rem; background: var(--pale); }
+:is(.aside, .drop) button:not(.main) { background: var(--paper); }
+.aside .log { max-height: clamp(10rem, 100dvh - 32.25rem, 40rem); padding: 0 0 1.75rem; background: none; }
+.aside .soft { font-size: .9375rem; }
+@media (min-width: 60rem) {
+  .pair { grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+}
+.paces { display: grid; grid-template-columns: repeat(4, 1fr) 1.35fr; gap: .625rem; }
+@media (max-width: 59.99rem) { .paces { grid-template-columns: 1fr 1fr; } .paces > :last-child { grid-column: 1 / -1; min-height: 5rem; } }
+/* Beside the table, the five do not always fit on one line. */
+div:has(> .paces) { container-type: inline-size; }
+@media (min-width: 60rem) { @container (max-width: 33rem) { .paces { grid-template-columns: repeat(4, 1fr); } .paces > :last-child { grid-column: 1 / -1; min-height: 5rem; } } }
+.paces button { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: .25rem; min-height: 6.5rem; padding: .875rem; text-align: left; font-weight: 400; }
+.paces strong { font: 600 2rem/1 Saira, Before, sans-serif; }
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; min-height: 12rem; padding: 1.25rem; border: 2px dashed var(--edge); border-radius: .5rem; background: var(--pale); text-align: center; font-size: 1.125rem; }
+.drop.over { border-color: var(--main); border-style: solid; }
+
+/* The whole menu stays in sight, whatever the height of the window. */
+@media (min-width: 60rem) {
+  .menu-side .menu a { min-height: clamp(1.5625rem, (100dvh - 15.25rem) / 17, 2.5rem); }
+  .setting h3 { margin-top: .5rem; font-size: 1.1875rem; }
+}
+@media (min-width: 60rem) and (min-height: 40rem) { .menu-side .menu { position: sticky; top: 1.5rem; } }
+@media (min-width: 60rem) and (max-height: 53rem) { .ladder li { min-height: 5rem; } }
+
+/* The networks, in the order in which they are tried */
+.ladder li { position: relative; display: flex; align-items: flex-start; flex-wrap: wrap; gap: .5rem .75rem; min-height: 5.25rem; }
+.ladder li > i { z-index: 1; display: grid; place-content: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--pale); color: var(--on-pale); font-style: normal; font-weight: 600; font-size: 1.125rem; }
+.ladder .on > i { background: var(--main); color: var(--on-main); }
+.ladder li:not(:last-child)::before { content: ""; position: absolute; left: 1.25rem; top: 0; bottom: 0; width: .25rem; background: var(--pale); }
+.ladder li > span { flex: 1 1 6rem; min-width: 0; overflow-wrap: anywhere; padding-top: .5rem; }
+.ladder strong { font-size: 1.125rem; }
+.ladder .switch { margin-top: .375rem; }
+/* Above the line that joins the places, when there is no room for it on the right. */
+.ladder button { z-index: 1; padding: .5rem 1.25rem; }
+@media (max-width: 24rem) { .ladder button { padding-inline: .875rem; } }
+.ladder .actions { flex: 1 0 100%; gap: .5rem; padding: 0 0 1.25rem 3.5rem; }
+.ladder .actions button { flex: 0 1 auto; padding: .5rem .75rem; }
+.networks li { border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+.networks li > button { width: 100%; min-height: 3.75rem; padding: 0; border-radius: 0; background: none; color: inherit; font-weight: 400; }
+.networks strong { flex: 1; font-size: 1.125rem; text-align: left; overflow-wrap: anywhere; }
+.networks .icon { width: 1.25rem; height: 1.25rem; }
+
+/* What takes the power */
+.energy strong { display: block; font: 600 2rem/1.1 Saira, Before, sans-serif; }
+.energy p span { display: block; }
+.energy .more { margin-top: -.5rem; color: var(--link); font-weight: 600; }
+.energy li { display: grid; grid-template-columns: 9rem minmax(0, 1fr) 3.75rem; align-items: center; gap: .75rem; min-height: 2.25rem; }
+.energy li > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.energy .track { background: var(--paper); }
+
+/* What to do, one after the other */
+.guide { display: flex; flex-direction: column; gap: .875rem; counter-reset: step; }
+.guide li { counter-increment: step; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .75rem; align-items: start; }
+.guide li::before { content: counter(step); display: grid; place-content: center; width: 2rem; height: 2rem; margin-top: -.1875rem; border-radius: 50%; background: var(--paper); color: var(--link); font-weight: 600; }
+/* What each pace takes: one line each, the one in use stands out. */
+.changes { margin: 0 -.75rem; width: calc(100% + 1.5rem); }
+.changes :is(th, td) { height: 2.5rem; padding: 0 .75rem 0 0; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.changes tr > :first-child { padding-left: .75rem; }
+.changes thead th { height: 2rem; padding-bottom: .375rem; border: 0; vertical-align: bottom; line-height: 1.2; white-space: normal; color: var(--soft); font-size: .9375rem; font-weight: 600; }
+.changes tr > :first-child { text-align: left; }
+.changes [aria-current] > * { background: var(--paper); font-weight: 600; }
+.changes [aria-current] > :first-child { border-radius: .375rem 0 0 .375rem; }
+.changes [aria-current] > :last-child { border-radius: 0 .375rem .375rem 0; }

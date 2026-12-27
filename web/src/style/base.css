@@ -1,0 +1,109 @@
+/* The day is a stream on the blue enamel of a meter's plate, which fills a tank. Around it, paper
+   and ink. Brass only for what someone should look at, red only for the parts of a unit. */
+@font-face { font-family: Saira; font-weight: 400 700; src: url(../fonts/saira.woff2) format("woff2"); font-display: swap; }
+/* Narrower, as on the drums of a meter */
+@font-face { font-family: Digits; font-weight: 600; src: url(../fonts/saira-digits.woff2) format("woff2"); font-display: swap; }
+/* Until they are there, and as wide as they are: nothing moves when they come. */
+@font-face { font-family: Before; font-weight: 400; src: local("Arial"), local("Roboto"); size-adjust: 103%; }
+@font-face { font-family: Before; font-weight: 600; src: local("Arial Bold"), local("Roboto Bold"); size-adjust: 98%; }
+
+:root {
+  /* The stage, the same by day and by night */
+  --deep: #17479e;
+  --dark: #0b2a5b;
+  --water: #bfe3f7;
+  --mist: #dcebfa;
+  --rim: #8fb4e3;
+  --brass: #f0b429;
+  --on-brass: #0e1b33;
+  --red: #c4202f;
+
+  --paper: #fbfdfe;
+  --ink: #0e1b33;
+  --soft: #4a5a75;
+  --line: #cbd9e6;
+  --edge: #7e8fa8;
+  --field: #ffffff;
+  --pale: #e3f1fa;
+  --on-pale: #0b2a5b;
+  --link: #17479e;
+  --main: #17479e;
+  --on-main: #ffffff;
+  --off: #5e6e88;
+  --bar: #bfe3f7;
+  --bar-on: #17479e;
+  --drum: #0e1b33;
+  --bad: #b3261e;
+  --good: #1f6b45;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --deep: #123a83;
+    --dark: #081e44;
+    --water: #a9d8f2;
+    --paper: #0a1322;
+    --ink: #e6eef9;
+    --soft: #a4b5cd;
+    --line: #26364f;
+    --edge: #61738f;
+    --field: #0f1b2e;
+    --pale: #14243c;
+    --on-pale: #dcebfa;
+    --link: #a9d8f2;
+    --main: #a9d8f2;
+    --on-main: #081e44;
+    --off: #64748d;
+    --bar: #2c5a94;
+    --bar-on: #a9d8f2;
+    --drum: #24344f;
+    --bad: #ff9a90;
+    --good: #8ad8ae;
+  }
+}
+
+/* A larger screen shows the pages larger, not emptier. */
+@media (min-width: 1584px) and (min-height: 946px) { html { font-size: 110%; } }
+@media (min-width: 1728px) and (min-height: 1032px) { html { font-size: 120%; } }
+@media (min-width: 1872px) and (min-height: 1118px) { html { font-size: 130%; } }
+@media (min-width: 2016px) and (min-height: 1204px) { html { font-size: 140%; } }
+@media (min-width: 2160px) and (min-height: 1290px) { html { font-size: 150%; } }
+@media (min-width: 2304px) and (min-height: 1376px) { html { font-size: 160%; } }
+@media (min-width: 2520px) and (min-height: 1505px) { html { font-size: 175%; } }
+@media (min-width: 2736px) and (min-height: 1634px) { html { font-size: 190%; } }
+@media (min-width: 2952px) and (min-height: 1763px) { html { font-size: 205%; } }
+@media (min-width: 3168px) and (min-height: 1892px) { html { font-size: 220%; } }
+@media (min-width: 3456px) and (min-height: 2064px) { html { font-size: 240%; } }
+@media (min-width: 3744px) and (min-height: 2236px) { html { font-size: 260%; } }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.45 Saira, Before, sans-serif;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2 { font-weight: 600; }
+h1 { font-size: 1.75rem; line-height: 1.2; }
+h2 { font-size: 1.25rem; line-height: 1.3; }
+h3 { font-size: 1rem; font-weight: 600; }
+h2 small { font: 400 .9375rem/1.4 Saira, Before, sans-serif; }
+strong, b { font-weight: 600; }
+a { color: var(--link); font-weight: 600; }
+small { display: block; font-size: .9375rem; color: var(--soft); font-weight: 400; }
+.soft { color: var(--soft); max-width: 66ch; }
+.icon { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.stack, section { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.between { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.figure { font-size: 1.375rem; font-weight: 600; white-space: nowrap; }
+.figure b { margin-right: .125em; font: 600 2.75rem/1.05 Saira, Before, sans-serif; font-variant-numeric: tabular-nums; }

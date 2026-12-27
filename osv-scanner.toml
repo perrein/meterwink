@@ -1,0 +1,18 @@
+# What the audit leaves aside, and why. Checked on 2026-12-26.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+reason = "chrono is no longer maintained, which is no flaw. Only `build-time` uses it, while the firmware is built: it is not in the firmware."
+
+# Only used by Vite to build the pages, on our own files. Nothing of them is in the firmware.
+[[PackageOverrides]]
+name = "css-what"
+ecosystem = "npm"
+ignore = true
+reason = "build tool, reads only our own pages"
+
+[[PackageOverrides]]
+name = "domutils"
+ecosystem = "npm"
+ignore = true
+reason = "build tool, reads only our own pages"

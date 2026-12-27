@@ -1,0 +1,30 @@
+/* What this page adds to the style of the device. */
+main.install { padding-bottom: 0; }
+.install .first { min-height: 0; }
+.install .logo { display: block; width: min(13rem, 42vw); height: auto; }
+.install .says-first .between { margin-bottom: 2.25rem; }
+.install .pool { min-height: 24rem; }
+.install .pool h2 { font-size: 1.625rem; line-height: 1.2; }
+.install .pool .actions { flex-direction: column; align-items: stretch; }
+.install .pool .actions > * { flex: none; margin: 0; }
+.install .message small { display: block; opacity: .8; overflow-wrap: anywhere; }
+.version { margin-top: auto; padding-top: 1rem; font-size: .9375rem; color: var(--soft); }
+.percent { font-size: 4rem; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pool .progress { background: #fff; }
+.pool .progress i { background: var(--deep); }
+.advice { display: flex; flex-direction: column; gap: .5rem; padding-left: 1.125rem; list-style: disc; }
+.networks form { padding: .25rem 0 1rem; }
+.install .needs { gap: 1.25rem; padding-block: 2.5rem 3rem; }
+.needed { display: grid; gap: 1.5rem; }
+.needed h3 { font-size: 1.125rem; }
+.needed p { margin-top: .25rem; }
+@media (min-width: 56rem) {
+  .install .stage.first { --fall: 25.5rem; min-height: 49rem; }
+  .install .stage.first h1 { max-width: 14em; font-size: min(4rem, 4vw); }
+  .install .says-first { padding-top: 3.5rem; }
+  .install .says-first p { max-width: 44ch; }
+  .install .next { inset-block-start: 29.5rem; }
+  /* Under the texts of the stage */
+  main.install > .needs { padding-inline: 4.5rem; }
+  .needed { grid-template-columns: repeat(2, 1fr); gap: 2rem 3rem; }
+}

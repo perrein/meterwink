@@ -1,0 +1,103 @@
+# Makes a version when a tag such as `v1.2.3` is pushed: the firmware of each board, signed, a release that the
+# devices find by themselves, and the installation page. The version is the one of the tag.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        chip: [esp32, esp32s3]
+    env:
+      TARGET: xtensa-${{ matrix.chip }}-espidf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci && npm run build
+        working-directory: web
+      - uses: esp-rs/xtensa-toolchain@ec6d36527049a7f4fb2cb0c1a644668c1bb8a2a4 # v1.7.0
+        env:
+          # It asks GitHub which files to take: without a token, GitHub refuses when too many have asked.
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          buildtargets: ${{ matrix.chip }}
+          # Another version could make the firmware larger than its place.
+          version: 1.100.0.0
+          ldproxy: true
+      - name: Build the firmware
+        working-directory: firmware/device
+        env:
+          # Where the devices look for the next versions: the project that made them.
+          METER_RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases
+        run: METER_VERSION="${GITHUB_REF_NAME#v}" cargo build --locked --release --bin meter-device --target "$TARGET"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.TARGET }}
+          path: |
+            firmware/device/target/${{ env.TARGET }}/release/meter-device
+            firmware/device/target/${{ env.TARGET }}/release/bootloader.bin
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Each in a folder with its name.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: built
+      - name: Make the files
+        env:
+          ESPFLASH: https://github.com/esp-rs/espflash/releases/download/v4.7.0/espflash-x86_64-unknown-linux-gnu.zip
+          # Of this file: another one is not used.
+          ESPFLASH_SHA256: 8ab3bafeb212ccb1d7a9c422936b9bc86f8b00fe2731053ed8ab875c8d2f0c4d
+          # The private key that signs the firmwares: a secret of the project, in Settings, Secrets, Actions.
+          METER_SIGNING_KEY: ${{ secrets.METER_SIGNING_KEY }}
+        run: |
+          curl -fsSL "$ESPFLASH" -o espflash.zip
+          echo "$ESPFLASH_SHA256  espflash.zip" | sha256sum --check
+          unzip -q espflash.zip -d "$RUNNER_TEMP/bin"
+          PATH="$RUNNER_TEMP/bin:$PATH"
+          chmod +x "$RUNNER_TEMP/bin/espflash"
+          for folder in built/*; do mkdir "$folder/release" && mv "$folder/meter-device" "$folder/bootloader.bin" "$folder/release/"; done
+          python3 tools/release.py "${GITHUB_REF_NAME#v}" built web/install/public/firmware
+      - run: npm ci && npm run build:install
+        working-directory: web
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: web/install/dist
+      # Last: the devices look for it as soon as it is there.
+      - run: gh release create "$GITHUB_REF_NAME" web/install/public/firmware/* --title "MeterWink ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Needs "GitHub Actions" chosen once in Settings, Pages, Source. The devices do not depend on it.
+  page:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deploy

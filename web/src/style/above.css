@@ -1,0 +1,38 @@
+dialog { width: min(28rem, 100% - 2rem); padding: 1.5rem; border: 0; border-radius: .75rem; background: var(--paper); color: var(--ink); animation: rise .18s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(.75rem); } }
+@media (max-width: 59.99rem) {
+  dialog { width: 100%; max-width: none; margin: auto 0 0; padding: 1.5rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom)); border-radius: 1rem 1rem 0 0; }
+  dialog .actions > * { min-height: 3rem; }
+}
+dialog::backdrop { background: rgb(8 30 68 / .65); }
+.progress { height: .75rem; background: var(--pale); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--bar-on); transform-origin: left; transition: transform .3s linear; }
+#notice {
+  position: fixed;
+  inset: auto 1rem calc(5rem + env(safe-area-inset-bottom));
+  z-index: 3;
+  width: fit-content;
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: .75rem 1.25rem;
+  border: 0;
+  border-radius: .5rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+#notice:empty { display: none; }
+#notice:not(:empty) { animation: rise .18s ease-out; }
+@media (min-width: 60rem), (min-width: 40rem) and (max-height: 30rem) { #notice { bottom: 1.5rem; } }
+/* The buttons of a dialog are at its bottom. */
+body:has(dialog[open]) #notice { inset: 1rem 1rem auto; }
+.loading { flex: 1; justify-content: center; align-items: center; min-height: 50vh; }
+.loading i { width: 12rem; height: .25rem; background: var(--bar-on); animation: busy .6s ease-in-out infinite alternate; }
+.loading i + i { display: none; }
+/* Most answers come before one could read this: only a long wait is told. */
+.late { animation: late .4s; }
+@keyframes late { from, to { visibility: hidden; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; }
+}

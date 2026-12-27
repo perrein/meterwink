@@ -1,0 +1,14 @@
+[package]
+name = "meter-ocr"
+description = "Small int8 inference engine for the meter reading models"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytemuck.workspace = true
+libm.workspace = true
+
+[lints]
+workspace = true
