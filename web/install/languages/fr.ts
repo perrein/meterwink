@@ -83,6 +83,20 @@ const french = {
   'Afterwards, no cable': 'Ensuite, plus de câble',
   'The device finds the next versions by itself, and installs them from its page.':
     'L’appareil trouve tout seul les versions suivantes, et les installe depuis sa page.',
+
+  '{0} on Amazon': '{0} sur Amazon',
+  'Take it with its ESP32-CAM-MB base, which has the USB socket.': 'Prends-la avec son socle ESP32-CAM-MB, qui a la prise USB.',
+  'A USB cable and a power supply': 'Un câble USB et une alimentation',
+  'The cable must carry data: some only charge. Any 5 V USB power supply then feeds the board near the meter.': 'Le câble doit transmettre les données\u00a0: certains ne font que charger. Ensuite, n’importe quelle alimentation USB de 5\u00a0V suffit près du compteur.',
+  'USB cable': 'Câble USB',
+  'USB C data cable': 'câble USB C données',
+  'Power supply': 'Alimentation',
+  'USB power supply 5V 2A': 'alimentation USB 5V 2A',
+  'A microSD card, if you want to keep the photos': 'Une carte microSD, si tu veux garder les photos',
+  '32 GB is enough. MeterWink works very well without it.': '32\u00a0Go suffisent. MeterWink s’en passe très bien.',
+  'microSD card': 'Carte microSD',
+  'microSD card 32 GB': 'carte microSD 32 Go',
+  'As an Amazon Associate I earn from qualifying purchases.': 'En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises.',
 };
 
 export type Texts = Record<keyof typeof french, string>;

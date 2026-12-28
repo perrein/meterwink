@@ -81,5 +81,19 @@ const italian: Texts = {
   'Afterwards, no cable': 'Poi, niente più cavo',
   'The device finds the next versions by itself, and installs them from its page.':
     'Il dispositivo trova da solo le versioni successive e le installa dalla sua pagina.',
+
+  '{0} on Amazon': '{0} su Amazon',
+  'Take it with its ESP32-CAM-MB base, which has the USB socket.': 'Prendila con la base ESP32-CAM-MB, che ha la presa USB.',
+  'A USB cable and a power supply': 'Un cavo USB e un alimentatore',
+  'The cable must carry data: some only charge. Any 5 V USB power supply then feeds the board near the meter.': 'Il cavo deve trasmettere i dati: alcuni servono solo a caricare. Poi, vicino al contatore basta qualsiasi alimentatore USB da 5\u00a0V.',
+  'USB cable': 'Cavo USB',
+  'USB C data cable': 'cavo USB C dati',
+  'Power supply': 'Alimentatore',
+  'USB power supply 5V 2A': 'alimentatore USB 5V 2A',
+  'A microSD card, if you want to keep the photos': 'Una scheda microSD, se vuoi conservare le foto',
+  '32 GB is enough. MeterWink works very well without it.': 'Bastano 32\u00a0GB. MeterWink funziona benissimo anche senza.',
+  'microSD card': 'Scheda microSD',
+  'microSD card 32 GB': 'scheda microSD 32 GB',
+  'As an Amazon Associate I earn from qualifying purchases.': 'In qualità di Affiliato Amazon io ricevo un guadagno dagli acquisti idonei.',
 };
 export default italian;

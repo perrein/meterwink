@@ -14,6 +14,7 @@ import { CHOSEN, CODE, keepLanguage, t } from '../src/base/i18n';
 import { LanguageMenu } from '../src/parts/language';
 import { Button, Dialog, Field, Icon, More, Notice, Row, Words } from '../src/parts/ui';
 import { connect, install, lastRelease, leave, type Board, type Release } from './board';
+import { Buy } from './shop';
 import { Talk } from './talk';
 
 type Step =
@@ -266,11 +267,20 @@ function Page() {
     <section class="needs">
       <h2>{t`What you need`}</h2>
       <div class="needed">
-        <div><h3>{t`ESP32-S3 with a camera`}</h3><p>{t`The recommended one: reads in 4 seconds. Take “N16R8” or “N8R8”, often sold as “ESP32-S3 WROOM CAM”.`}</p></div>
-        <div><h3>{t`AI-Thinker ESP32-CAM`}</h3><p>{t`Cheaper, and slower.`}</p></div>
+        <div><h3>{t`ESP32-S3 with a camera`}</h3><p>{t`The recommended one: reads in 4 seconds. Take “N16R8” or “N8R8”, often sold as “ESP32-S3 WROOM CAM”.`}</p>
+          <Buy name="GOOUUU ESP32-S3-CAM" search="ESP32-S3-CAM N16R8 OV3660" product="B0H3T94MJF" />
+          <Buy name="Freenove ESP32-S3-WROOM" search="Freenove ESP32-S3-WROOM CAM" /></div>
+        <div><h3>{t`AI-Thinker ESP32-CAM`}</h3><p>{t`Cheaper, and slower.`} {t`Take it with its ESP32-CAM-MB base, which has the USB socket.`}</p>
+          <Buy name="ESP32-CAM" search="ESP32-CAM ESP32-CAM-MB OV2640" /></div>
+        <div><h3>{t`A USB cable and a power supply`}</h3><p>{t`The cable must carry data: some only charge. Any 5 V USB power supply then feeds the board near the meter.`}</p>
+          <Buy name={t`USB cable`} search={t`USB C data cable`} />
+          <Buy name={t`Power supply`} search={t`USB power supply 5V 2A`} /></div>
+        <div><h3>{t`A microSD card, if you want to keep the photos`}</h3><p>{t`32 GB is enough. MeterWink works very well without it.`}</p>
+          <Buy name={t`microSD card`} search={t`microSD card 32 GB`} /></div>
         <div><h3>{t`Other boards`}</h3><p>{t`XIAO ESP32S3 Sense, M5Stack Unit CamS3, DFRobot AI CAM, Waveshare ESP32-S3-ETH, Freenove ESP32-WROVER CAM, ESP-EYE and M5Stack Camera: the device recognizes them by itself.`}</p></div>
         <div><h3>{t`Afterwards, no cable`}</h3><p>{t`The device finds the next versions by itself, and installs them from its page.`}</p></div>
       </div>
+      <p class="soft">{t`As an Amazon Associate I earn from qualifying purchases.`}</p>
     </section>
     <Notice />
   </main>;

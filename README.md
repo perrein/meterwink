@@ -487,6 +487,9 @@ and updates the installation page:
     git tag v0.2.0
     git push origin v0.2.0
 
+To put a change of the installation page alone online, start the workflow "Page" in "Actions": it takes `main`, with the
+firmware of the last release. The Amazon links of this page are in `web/install/shop.tsx`.
+
 The project has to be public: the devices have no account. Before the first version, choose "GitHub Actions" as the source in
 "Settings", "Pages", and give the private key that signs the firmwares as the secret `METER_SIGNING_KEY`, in
 "Settings", "Secrets and variables", "Actions". The firmware looks for its next versions in the project that built it, so a

@@ -18,6 +18,7 @@ main.install { padding-bottom: 0; }
 .needed { display: grid; gap: 1.5rem; }
 .needed h3 { font-size: 1.125rem; }
 .needed p { margin-top: .25rem; }
+.needed .button { margin: .75rem .625rem 0 0; }
 @media (min-width: 56rem) {
   .install .stage.first { --fall: 25.5rem; min-height: 49rem; }
   .install .stage.first h1 { max-width: 14em; font-size: min(4rem, 4vw); }
