@@ -7,6 +7,7 @@ use std::time::{Instant, SystemTime};
 use log::{LevelFilter, Log, Metadata, Record, SetLoggerError};
 use serde::{Deserialize, Serialize};
 
+use crate::Kept;
 use crate::board::memory::LARGEST_INSIDE;
 use crate::time::iso;
 
@@ -43,8 +44,21 @@ struct Journal {
     lines: Mutex<Lines>,
 }
 
+/// What a line is about, from the part of the firmware that tells it: the pages can show one kind only.
+fn area(target: &str) -> &'static str {
+    const AREAS: [(&str, &[&str]); 3] = [
+        ("wifi", &["network", "wifi", "portal", "mdns", "sntp", "netif"]),
+        ("reading", &["reading", "recognition", "camera", "lamp"]),
+        ("sending", &["links", "mqtt", "http", "services"]),
+    ];
+    let is_of = |words: &[&str]| target.split("::").any(|part| words.contains(&part));
+    AREAS.into_iter().find(|(_, words)| is_of(words)).map_or("device", |(area, _)| area)
+}
+
 #[derive(Default)]
 struct Lines {
+    /// Where a restart does not erase the last ones.
+    kept: Option<Kept>,
     /// One after the other, in a single piece that is beside the chip: many small ones would take the fast
     /// memory.
     text: String,
@@ -55,6 +69,15 @@ struct Lines {
 }
 
 impl Lines {
+    /// A new line.
+    fn tell(&mut self, line: &str) {
+        self.add(line);
+        if let Some(kept) = &mut self.kept {
+            kept.add(line);
+        }
+        self.new = (self.new + 1).min(LINES);
+    }
+
     fn add(&mut self, line: &str) {
         if self.lengths.len() == LINES {
             let first = self.lengths.pop_front().unwrap_or(0);
@@ -65,7 +88,6 @@ impl Lines {
         }
         self.text.push_str(line);
         self.lengths.push_back(line.len());
-        self.new = (self.new + 1).min(LINES);
     }
 
     /// Those that are not on the memory card yet.
@@ -77,9 +99,16 @@ impl Lines {
 
 static JOURNAL: OnceLock<Journal> = OnceLock::new();
 
-/// Keeps what is logged from now on, and still hands it to `next`.
-pub fn start(next: Box<dyn Log>) -> Result<(), SetLoggerError> {
-    let journal = JOURNAL.get_or_init(|| Journal { next, start: Instant::now(), lines: Mutex::default() });
+/// Keeps what is logged from now on, and still hands it to `next`. With `kept`, it goes on where the start before
+/// ended. Those lines are on the memory card already, if there is one.
+pub fn start(next: Box<dyn Log>, kept: Option<&'static mut [u8]>) -> Result<(), SetLoggerError> {
+    let mut lines = Lines::default();
+    if let Some(memory) = kept {
+        let (kept, before) = Kept::open(memory);
+        before.iter().flat_map(|text| text.split_inclusive('\n')).for_each(|line| lines.add(line));
+        lines.kept = Some(kept);
+    }
+    let journal = JOURNAL.get_or_init(|| Journal { next, start: Instant::now(), lines: Mutex::new(lines) });
     log::set_logger(journal)?;
     log::set_max_level(LevelFilter::Info);
     Ok(())
@@ -127,7 +156,7 @@ impl Log for Journal {
         let text = record.args().to_string().replace(['\r', '\n'], " ");
         let text: String = text.trim_end().chars().take(LONGEST).collect();
         let mut lines = self.lines.lock().unwrap_or_else(PoisonError::into_inner);
-        lines.add(&format!("{time} {} {text}\n", record.level()));
+        lines.tell(&format!("{time} {} {} {text}\n", record.level(), area(record.target())));
     }
 
     fn flush(&self) {
@@ -167,18 +196,38 @@ mod tests {
     }
 
     #[test]
+    fn a_line_tells_what_it_is_about() {
+        for (target, about) in [
+            ("meter_device::network", "wifi"),
+            ("meter_app::network::health", "wifi"),
+            ("esp_idf_svc::wifi", "wifi"),
+            ("meter_app::app::reading", "reading"),
+            ("meter_device::camera", "reading"),
+            ("meter_app::app::links", "sending"),
+            ("meter_device::mqtt", "sending"),
+            ("meter_device", "device"),
+            ("meter_app::app::updates", "device"),
+        ] {
+            assert_eq!(area(target), about, "{target}");
+        }
+    }
+
+    #[test]
     fn keeps_the_last_lines() {
         let mut lines = Lines::default();
         for i in 0..LINES + 5 {
-            lines.add(&format!("line {i}\n"));
+            lines.tell(&format!("line {i}\n"));
         }
         assert!(lines.text.starts_with("line 5\n") && lines.text.ends_with("line 204\n"));
         assert_eq!(lines.text.lines().count(), LINES);
         assert_eq!(lines.latest(), lines.text);
         lines.new = 0;
         assert_eq!(lines.latest(), "");
-        lines.add("é\n");
-        lines.add("last\n");
+        // Those of the start before are not new.
+        lines.add("before\n");
+        assert_eq!(lines.latest(), "");
+        lines.tell("é\n");
+        lines.tell("last\n");
         assert_eq!(lines.latest(), "é\nlast\n");
     }
 }

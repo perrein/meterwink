@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use crate::app::Last;
 use crate::board::pins::{self, PinConfig, Role};
-use crate::checks::require;
+use crate::checks::{decimal, require};
 use crate::config::{MAIN, ValueConfig};
 use crate::sending::home_assistant::{Rate, discovery, discovery_topic};
 use crate::time::iso;
@@ -198,7 +198,7 @@ pub(crate) fn command(mqtt: &Mqtt, topic: &str, payload: &str) -> Option<Command
         pins::level(payload).map(|level| Command::SetPin { name, level })
     } else {
         let id = if name == "set_value" { MAIN } else { name.strip_suffix("/set_value")? };
-        let value = payload.trim().parse().ok().filter(|value: &f64| value.is_finite() && *value >= 0.0)?;
+        let value = decimal(payload.trim()).filter(|value| value.is_finite() && *value >= 0.0)?;
         Some(Command::SetValue { id: id.into(), value })
     }
 }
@@ -281,7 +281,7 @@ fn describe(config: &Config, value: &ValueConfig, last: &Last, state: &State) ->
         "name": config.name,
         "id": value.id,
         "label": value.name,
-        "value": last.value.as_deref().and_then(|value| value.parse::<f64>().ok()),
+        "value": last.value.as_deref().and_then(decimal),
         "unit": value.unit,
         "status": last.status,
         "raw": last.raw,

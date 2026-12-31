@@ -52,12 +52,13 @@ export interface Energy { chip: number; wifi: number; camera: number; others: nu
 const watts = (current: number) => current * SUPPLY / 1000;
 const chipOf = (device: State['device']) => CHIPS[device.chip === 'esp32' ? 'esp32' : 'esp32s3'];
 
-const resting = (chip: Chip, power: Config['power']) => ({
-  idle: chip.idle[power.rest ? REST : power.speed]!, wifi: power.wifi_rest ? chip.resting : chip.wifi,
+/** With some routers, the Wi-Fi never rests. */
+const resting = ({ wifi }: State['device'], chip: Chip, power: Config['power']) => ({
+  idle: chip.idle[power.rest ? REST : power.speed]!, wifi: power.wifi_rest && !wifi.restless ? chip.resting : chip.wifi,
 });
 
 function energy({ device }: State, power: Config['power'], lamp: number, busy: number, filming: number): Energy {
-  const chip = chipOf(device), { idle, wifi } = resting(chip, power);
+  const chip = chipOf(device), { idle, wifi } = resting(device, chip, power);
   const parts = {
     chip: watts(idle + (chip.busy[power.speed]! - idle) * busy),
     wifi: watts(wifi),
@@ -69,7 +70,7 @@ function energy({ device }: State, power: Config['power'], lamp: number, busy: n
 
 /** What the board takes besides the chip and the Wi-Fi, in mA, from the watts that a USB meter shows between two readings. */
 export function boardOf({ device }: State, power: Config['power'], shown: number) {
-  const { idle, wifi } = resting(chipOf(device), power);
+  const { idle, wifi } = resting(device, chipOf(device), power);
   return Math.max(1, Math.round(shown * 1000 / SUPPLY - idle - wifi));
 }
 

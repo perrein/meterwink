@@ -262,6 +262,7 @@ impl<B: Board> App<B> {
                 Ok(networks) => Response::json(&networks),
                 Err(e) => Response::error(503, "network", &e),
             },
+            ("GET", "/api/network") => Response::json(&self.board.troubles()),
             ("PUT", "/api/network") => with(body, |Join { name, password, later }| {
                 if !(1..=32).contains(&name.len()) || check_password(&password).is_err() {
                     return Response::error(400, "invalid", "name or password: wrong length");

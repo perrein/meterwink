@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::app::Last;
-use crate::checks::{line, require, url};
+use crate::checks::{decimal, line, require, url};
 use crate::config::MAIN;
 use crate::network::trust::Trust;
 
@@ -175,7 +175,7 @@ impl Influx {
     /// Writes the readings that are valid, one per line.
     pub(crate) fn request(&self, readings: &[Last]) -> Option<Request> {
         let line = |last: &Last| {
-            let value = last.value.as_deref().filter(|_| last.is_valid())?.parse::<f64>().ok()?;
+            let value = decimal(last.value.as_deref().filter(|_| last.is_valid())?)?;
             let mut line = escaped(&self.measurement);
             if last.id != MAIN {
                 line += &format!(",id={}", last.id);

@@ -2,6 +2,7 @@
 //! <https://prometheus.io/docs/instrumenting/exposition_formats/>
 
 use crate::app::Last;
+use crate::checks::decimal;
 use crate::release::VERSION;
 use crate::{App, Board};
 
@@ -25,7 +26,7 @@ impl<B: Board> App<B> {
         let one = |value: Option<f64>| -> Vec<_> {
             value.map(|value| (String::new(), value)).into_iter().collect()
         };
-        gauge("value", "Value of the meter, in its unit", &each(|last| last.value.as_deref()?.parse().ok()));
+        gauge("value", "Value of the meter, in its unit", &each(|last| decimal(last.value.as_deref()?)));
         gauge("rate_per_minute", "Change of the value per minute", &each(|last| Some(last.rate_per_minute)));
         let problem = |last: &Last| Some(f64::from(u8::from(!last.is_valid())));
         gauge("problem", "1 if the last reading was not accepted", &each(problem));

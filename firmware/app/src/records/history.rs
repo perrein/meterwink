@@ -8,6 +8,8 @@ use meter_core::Status;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use crate::checks::decimal;
+
 /// Five weeks: enough for a month next to the one before.
 pub const HOURS_KEPT: usize = 35 * 24;
 pub const READINGS_KEPT: usize = 24;
@@ -81,7 +83,7 @@ impl History {
 impl Past {
     fn add(&mut self, reading: Reading) -> bool {
         let value = reading.value.as_ref().filter(|_| reading.status == Status::Valid.name());
-        let value = value.and_then(|value| value.parse().ok());
+        let value = value.and_then(|value| decimal(value));
         let hour = reading.time.map(|time| time.div_euclid(3600));
         if self.readings.len() == READINGS_KEPT {
             self.readings.pop_front();

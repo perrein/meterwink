@@ -10,5 +10,7 @@ CONFIG_SPIRAM_BANKSWITCH_ENABLE=n
 # are in the log of the firmware, which stays whole.
 CONFIG_LOG_DEFAULT_LEVEL_WARN=n
 CONFIG_LOG_DEFAULT_LEVEL_NONE=y
+# Nor the names of its errors: their numbers say the same.
+CONFIG_ESP_ERR_TO_NAME_LOOKUP=n
 # A cheap camera found on copies of the ESP32-CAM, sold as "RHYX M21-45". The chip makes its JPEG. No room for others.
 CONFIG_GC2145_SUPPORT=y

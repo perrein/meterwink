@@ -23,10 +23,12 @@ mod signature;
 mod storage;
 mod update;
 
+use std::convert::Infallible;
 use std::error::Error;
 use std::ffi::CStr;
 use std::io;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, sync_channel};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
@@ -44,7 +46,8 @@ use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use guard::Guard;
 use http::Sending;
 use lamp::Lamp;
-use log::{info, warn};
+use log::{error, info, warn};
+use meter_app::health::{Health, Trouble};
 use meter_app::mqtt::{Connection, Event, Message};
 use meter_app::services::{Request, Service};
 use meter_app::{
@@ -72,8 +75,14 @@ const RECENT: Duration = Duration::from_millis(400);
 const TRIAL: Duration = Duration::from_secs(60);
 /// Without the network for this long, the old one is used again: the new one could never be replaced from afar.
 const LONGEST_TRIAL: Duration = Duration::from_secs(600);
+/// Before it starts again when it cannot go on: leaves time to read why, through the cable.
+const REMORSE: Duration = Duration::from_secs(10);
+/// What was learned about the networks.
+const HEALTH: &str = "health";
 /// Any earlier time means that the clock was never set.
 const FIRST_TIME: i64 = 1_750_000_000;
+/// The device is about to restart by itself: the Wi-Fi that stops for it is not a network that is lost.
+static LEAVING: AtomicBool = AtomicBool::new(false);
 
 struct Device {
     start: Instant,
@@ -108,10 +117,21 @@ struct Device {
     button: Option<rescue::Button>,
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
+fn main() {
     esp_idf_svc::sys::link_patches();
-    journal::start(Box::new(EspIdfLogger::new(()))).map_err(|e| e.to_string())?;
+    // Nobody may be there to switch the device off and on: whatever fails, it starts again.
+    let Err(e) = run();
+    error!("the device cannot go on: {e}");
+    thread::sleep(REMORSE);
+    crash::stop(&e.to_string());
+}
+
+/// Only returns when it cannot go on.
+fn run() -> Result<Infallible, Box<dyn Error>> {
+    journal::start(Box::new(EspIdfLogger::new(())), crash::memory()).map_err(|e| e.to_string())?;
     mark::keep();
+    // Before all that can take long or hang.
+    let _guard = Guard::start().inspect_err(|e| warn!("guard: {e}")).ok();
     info!("version {}, started after: {:?}", meter_app::VERSION, ResetReason::get());
 
     let crash = crash::start();
@@ -141,7 +161,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let card = wiring
         .card
         .and_then(|pins| Card::open(chip.sdmmc1, pins).inspect_err(|e| info!("no memory card: {e}")).ok());
-    let wifi = Wifi::start(chip.modem, settings)?;
+    let health = storage.load(HEALTH).map(|text| Health::load(&text)).unwrap_or_default();
+    let wifi = Wifi::start(chip.modem, settings, health)?;
     let start = Instant::now();
     let (mqtt, topics) = (Mqtt::default(), Vec::new());
     let sending = Sending::default();
@@ -191,11 +212,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut console = Console::start();
     let mut used = Instant::now();
     let mut confirmed = false;
-    let guard = Guard::start().inspect_err(|e| warn!("guard: {e}")).ok();
     loop {
-        if let Some(guard) = &guard {
-            guard.is_well();
-        }
+        guard::is_well();
         match received.recv_timeout(Duration::from_secs(1)) {
             Ok(Work::Wake) => {}
             Ok(Work::Read) => {
@@ -227,6 +245,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 confirmed = true;
             } else if start.elapsed() > LONGEST_TRIAL {
                 warn!("the new firmware found no network");
+                app.board_mut().keep_health(true);
                 reset::restart();
             }
         }
@@ -273,7 +292,7 @@ impl Device {
     /// the programs that ask for its value, do not need more.
     fn rest_wifi(&mut self, watched: bool) {
         let (allowed, resting) = self.wifi_rest;
-        let rest = allowed && !watched && !update::is_running();
+        let rest = allowed && !watched && !update::is_running() && self.wifi.can_rest();
         if rest != resting {
             match self.wifi.set_rest(rest) {
                 Ok(()) => self.wifi_rest.1 = rest,
@@ -292,9 +311,27 @@ impl Device {
         {
             self.rest();
         }
+        if LEAVING.load(Ordering::Relaxed) {
+            // Also when the web server asked for the restart, after a firmware that it received.
+            self.keep_health(true);
+            return;
+        }
         self.rest_wifi(watched);
-        if !update::is_running() {
-            self.wifi.maintain(quiet);
+        if !update::is_running() && self.wifi.maintain(quiet) {
+            self.keep_health(true);
+            reset::restart();
+        }
+        self.keep_health(false);
+    }
+
+    /// Stores what was learned about the networks. `leaving`: before a restart.
+    fn keep_health(&mut self, leaving: bool) {
+        let Some(text) = self.wifi.learned(leaving) else { return };
+        if text.is_empty() {
+            // Nothing is known any more: no file either.
+            let _ = self.storage.remove(HEALTH);
+        } else if let Err(e) = self.storage.store(HEALTH, &text) {
+            warn!("network: {e}");
         }
     }
 
@@ -413,6 +450,10 @@ impl Board for Device {
 
     fn wifi(&self) -> WifiConfig {
         self.wifi.config().clone()
+    }
+
+    fn troubles(&self) -> Vec<Trouble> {
+        self.wifi.troubles()
     }
 
     fn set_wifi(&mut self, config: &WifiConfig) -> Result<(), String> {
@@ -539,6 +580,7 @@ impl Board for Device {
     }
 
     fn restart(&mut self) {
+        self.keep_health(true);
         restart_soon();
     }
 }
@@ -570,6 +612,7 @@ fn prepare_helper() {
 
 /// Leaves the time to answer the browser.
 fn restart_soon() {
+    LEAVING.store(true, Ordering::Relaxed);
     thread::spawn(|| {
         thread::sleep(Duration::from_secs(1));
         reset::restart();

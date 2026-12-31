@@ -5,14 +5,14 @@
 #![allow(unsafe_code)]
 
 use std::ffi::CString;
+use std::net::{Ipv4Addr, UdpSocket};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use esp_idf_svc::eventloop::{EspSubscription, EspSystemEventLoop, System};
 use esp_idf_svc::hal::modem::Modem;
-use esp_idf_svc::hal::reset;
 use esp_idf_svc::handle::RawHandle;
 use esp_idf_svc::ipv4::{
     ClientConfiguration as Addresses, ClientSettings, Configuration as IpConfiguration, Mask,
@@ -24,23 +24,28 @@ use esp_idf_svc::nvs::{EspDefaultNvs, EspDefaultNvsPartition};
 use esp_idf_svc::ping::{Configuration as Ping, EspPing};
 use esp_idf_svc::sntp::{EspSntp, SntpConf, SyncStatus};
 use esp_idf_svc::sys::{
-    EspError, esp, esp_netif_set_hostname, esp_wifi_ap_get_sta_list, settimeofday, timeval, wifi_sta_list_t,
+    EspError, esp, esp_netif_set_hostname, esp_wifi_ap_get_sta_list, esp_wifi_set_inactive_time,
+    settimeofday, timeval, wifi_interface_t_WIFI_IF_STA, wifi_sta_list_t,
 };
 use esp_idf_svc::wifi::{
     AccessPointConfiguration, AuthMethod, BlockingWifi, ClientConfiguration, Configuration, EspWifi,
     PowerSaveMode, WifiDriver, WifiEvent,
 };
 use log::{info, warn};
-use meter_app::plan::{self, Beat, Sight, Step, Tried};
+use meter_app::health::{Health, Now, Trouble};
+use meter_app::plan::{self, Beat, Failure, PATIENCE, Sight, Step, Tried};
 use meter_app::{Addressing, Known, Network, WifiConfig, WifiState};
 
-use crate::portal;
+use crate::{FIRST_TIME, guard, portal};
 
 /// Name of the network created by the device.
 const NAME: &str = "Meter";
-/// How long the router has to accept the device and to give it an address.
-const PATIENCE: Duration = Duration::from_secs(15);
 const TRIES: u8 = 3;
+/// Seconds without any call of the router after which it is gone. The usual 6 are short for a Wi-Fi that rests, and
+/// only listens to one call out of three with some routers.
+const DEAF: u16 = 10;
+/// How long the router has to answer. When the Wi-Fi rests, half a second is common.
+const ANSWER: Duration = Duration::from_secs(3);
 
 /// `WIFI_REASON_ASSOC_LEAVE`.
 const LEFT: u16 = 8;
@@ -59,20 +64,31 @@ pub struct Wifi {
     aimed: String,
     reason: Arc<AtomicU16>,
     _watch: EspSubscription<'static, System>,
-    /// The networks that could not be joined at start.
-    failed: Vec<String>,
+    /// The networks that could not be joined, or were lost.
+    failed: Vec<Failure>,
     refused: Option<String>,
-    /// When the network was lost, and when it was last tried again.
+    /// When the network was lost, when one was last tried again, and how many times.
     lost: Option<Instant>,
     tried: Option<Instant>,
+    tries: usize,
+    /// The network in use, or the one that was lost.
+    name: String,
+    /// Its last signal, in dBm.
+    signal: i8,
+    /// Whether the Wi-Fi rests.
+    resting: bool,
+    /// Whether the network was left because nothing went through.
+    silent: bool,
+    health: Health,
     /// Goes through the networks to try, one each time.
     turn: usize,
     /// The address chosen by the user.
     fixed: Option<Addressing>,
     /// Whether nobody used it yet.
     trial: bool,
-    /// The last search of a better access point.
+    /// The last search of a better access point or network, and how many in a row found nothing.
     searched: Instant,
+    searches: u32,
     /// When the router was last asked for a sign of life.
     checked: Instant,
     link: plan::Link,
@@ -82,7 +98,12 @@ pub struct Wifi {
 }
 
 impl Wifi {
-    pub fn start(modem: Modem<'static>, storage: EspDefaultNvsPartition) -> Result<Self, EspError> {
+    /// `health`: what was learned before.
+    pub fn start(
+        modem: Modem<'static>,
+        storage: EspDefaultNvsPartition,
+        health: Health,
+    ) -> Result<Self, EspError> {
         let events = EspSystemEventLoop::take()?;
         let settings = EspDefaultNvs::new(storage.clone(), "network", true)?;
         let mut text = [0; 80];
@@ -119,10 +140,17 @@ impl Wifi {
             refused: None,
             lost: None,
             tried: None,
+            tries: 0,
+            name: String::new(),
+            signal: 0,
+            resting: false,
+            silent: false,
+            health,
             turn: 0,
             fixed,
             trial,
             searched: Instant::now(),
+            searches: 0,
             checked: Instant::now(),
             link: plan::Link::default(),
             clock: None,
@@ -146,6 +174,10 @@ impl Wifi {
             this.joined = this.join_open()?;
         }
         info!("address: {}", this.address());
+        if this.joined {
+            this.health.restarted(this.now());
+            this.arrive();
+        }
         this.names = EspMdns::take().inspect_err(|e| warn!("mdns: {e}")).ok();
         Ok(this)
     }
@@ -173,7 +205,25 @@ impl Wifi {
 
     /// Saving power delays every answer until the next call of the router: 0.26 s on average instead of 0.014 with one of them.
     pub fn set_rest(&mut self, rest: bool) -> Result<(), EspError> {
-        self.wifi.wifi_mut().set_power_save(if rest { PowerSaveMode::Minimum } else { PowerSaveMode::None })
+        self.wifi.wifi_mut().set_power_save(if rest {
+            PowerSaveMode::Minimum
+        } else {
+            PowerSaveMode::None
+        })?;
+        self.resting = rest;
+        Ok(())
+    }
+
+    /// Whether the Wi-Fi can rest, as far as the router is concerned.
+    pub fn can_rest(&mut self) -> bool {
+        let now = self.now();
+        !self.link.needs_awake() && self.health.bears_rest(now, &self.name)
+    }
+
+    fn now(&self) -> Now {
+        let clock =
+            SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
+        Now { running: self.start.elapsed().as_secs(), time: (clock > FIRST_TIME).then_some(clock) }
     }
 
     /// Gives the name to the router, from the next time it is asked for an address.
@@ -223,7 +273,7 @@ impl Wifi {
         })?;
         for name in found.nowhere {
             self.note_open(&name, false);
-            self.failed.push(name);
+            self.note_failure(&name, 0);
         }
         if let Some(name) = &found.works {
             self.note_open(name, true);
@@ -246,8 +296,13 @@ impl Wifi {
         info!("joining {}", network.name);
         self.aim(network)?;
         self.wifi.start()?;
+        // SAFETY: has no condition. Without it, the usual time counts.
+        if let Err(e) = esp!(unsafe { esp_wifi_set_inactive_time(wifi_interface_t_WIFI_IF_STA, DEAF) }) {
+            warn!("network: {e}");
+        }
         let mut reason = 0;
         for _ in 0..TRIES {
+            guard::is_well();
             self.reason.store(0, Ordering::Relaxed);
             let start = Instant::now();
             self.wifi.wifi_mut().connect()?;
@@ -265,7 +320,7 @@ impl Wifi {
         }
         // Connected without an address: the next attempt must start afresh.
         let _ = self.wifi.wifi_mut().disconnect();
-        self.failed.push(network.name.clone());
+        self.note_failure(&network.name, reason);
         self.note_refusal(reason);
         Ok(false)
     }
@@ -274,6 +329,11 @@ impl Wifi {
     fn is_reached(&self) -> Result<bool, EspError> {
         let wifi = self.wifi.wifi();
         Ok(wifi.driver().is_sta_connected()? && wifi.sta_netif().is_up()?)
+    }
+
+    fn note_failure(&mut self, name: &str, reason: u16) {
+        // `WIFI_REASON_NO_AP_FOUND`.
+        Failure::note(&mut self.failed, name, self.start.elapsed(), reason == 201);
     }
 
     fn note_refusal(&mut self, reason: u16) {
@@ -332,26 +392,56 @@ impl Wifi {
         Ok(())
     }
 
-    /// To be called regularly. `quiet`: time since the web interface was last used.
-    pub fn maintain(&mut self, quiet: Duration) {
+    /// The name of the network that holds the device, if any.
+    fn current(&self) -> Option<(String, i8)> {
+        let info = self.wifi.wifi().get_ap_info().ok()?;
+        Some((info.ssid.as_str().into(), info.signal_strength))
+    }
+
+    /// A network was just joined.
+    fn arrive(&mut self) {
+        let Some((name, signal)) = self.current() else { return };
+        if name != self.name {
+            // The one that the user prefers is searched some time after this one is joined, not at once.
+            (self.link, self.searches, self.searched) = (plan::Link::default(), 0, Instant::now());
+        }
+        (self.name, self.signal) = (name, signal);
+        if self.health.is_judged(&self.name) {
+            self.link.trust();
+        }
+        self.checked = Instant::now();
+    }
+
+    /// What to store for the next start, if anything. `leaving`: before a restart.
+    pub fn learned(&mut self, leaving: bool) -> Option<Vec<u8>> {
+        let now = self.now();
+        self.health.to_store(now, leaving)
+    }
+
+    pub fn troubles(&self) -> Vec<Trouble> {
+        self.health.troubles().cloned().collect()
+    }
+
+    /// To be called regularly. `quiet`: time since the web interface was last used. Returns whether only a restart
+    /// is left.
+    #[must_use]
+    pub fn maintain(&mut self, quiet: Duration) -> bool {
         if self.config.alone {
-            return;
+            return false;
         }
         if plan::leaves_trial(self.trial, self.joined, quiet) {
             warn!("nobody came to the new address, going back to the one of the router");
             match self.set_address(None) {
-                Ok(()) => reset::restart(),
+                Ok(()) => return true,
                 Err(e) => warn!("address: {e}"),
             }
         }
-        let connected = self.joined && self.wifi.wifi().driver().is_sta_connected().unwrap_or(false);
-        let lost = match (self.joined, connected) {
-            (true, false) => self.lost.get_or_insert_with(Instant::now).elapsed(),
-            _ => Duration::ZERO,
-        };
-        if connected && self.lost.take().is_some() {
-            self.tried = None;
-            info!("the network is back");
+        let held = self.joined && self.wifi.wifi().driver().is_sta_connected().unwrap_or(false);
+        // Once it was lost, it is only back with an address.
+        let connected = held && (self.lost.is_none() || self.is_reached().unwrap_or(false));
+        let lost = if self.joined && !connected { self.leave() } else { Duration::ZERO };
+        if connected && self.lost.is_some() {
+            self.come_back();
         }
         let sight = Sight {
             alone: self.config.alone,
@@ -365,47 +455,118 @@ impl Wifi {
             running: self.start.elapsed(),
             searched: self.searched.elapsed(),
             reached: !self.joined && self.is_reached().unwrap_or(false),
+            // The fixed address belongs to the preferred network: only a restart gives another one.
+            others: self.config.known.len() > 1 && self.fixed.is_none(),
+            second: self.config.known.iter().skip(1).any(|known| known.name == self.name),
+            searches: self.searches,
         };
         match plan::step(&sight) {
             Step::Rest => {}
-            Step::JoinAgain => self.try_again(),
+            Step::JoinAgain => self.try_again(false),
+            Step::JoinOther => self.try_again(true),
             Step::MakeOwn => {
                 warn!("the network does not come back");
                 self.joined = false;
-                self.tried = None;
+                (self.tried, self.tries) = (None, 0);
                 if let Err(e) = self.create() {
                     warn!("network: {e}");
                 }
             }
             Step::EndWelcome => {
                 info!("nobody needs the network {NAME} any more, restarting");
-                reset::restart();
+                return true;
             }
-            Step::LookForKnown => self.look_for_known(quiet),
+            Step::LookForKnown => return self.look_for_known(quiet),
+            Step::LookForPreferred => return self.look_for_preferred(),
             Step::Roam => {
                 self.searched = Instant::now();
                 if let Err(e) = self.roam() {
                     warn!("access points: {e}");
                 }
             }
-            Step::CheckLink => self.check_link(),
+            Step::CheckLink => return self.check_link(),
             Step::Restart { back } => {
                 info!("{}, restarting", if back { "a network is there" } else { "still no network" });
-                reset::restart();
+                return true;
             }
             Step::TryNext => self.try_next(),
         }
+        false
     }
 
-    /// Joins the network that was lost, without waiting for the result.
-    fn try_again(&mut self) {
-        if self.tried.is_some_and(|last| last.elapsed() < plan::JOIN_EVERY) {
+    /// The network is missing. Returns since when.
+    fn leave(&mut self) -> Duration {
+        if let Some(lost) = self.lost {
+            return lost.elapsed();
+        }
+        self.lost = Some(Instant::now());
+        (self.tried, self.tries) = (None, 0);
+        let (reason, now) = (self.reason.load(Ordering::Relaxed), self.now());
+        if !self.silent {
+            let rest = if self.resting { ", the wifi was resting" } else { "" };
+            warn!("network lost ({reason}, {} dBm{rest})", self.signal);
+        }
+        self.health.lost(now, &self.name, reason, self.silent, self.signal, self.resting);
+        self.silent = false;
+        let name = self.name.clone();
+        self.note_failure(&name, reason);
+        Duration::ZERO
+    }
+
+    /// A network holds the device again: the same one, or another one of the user.
+    fn come_back(&mut self) {
+        let Some((name, _)) = self.current() else { return };
+        self.lost = None;
+        self.reason.store(0, Ordering::Relaxed);
+        let now = self.now();
+        let after = self.health.back(now, &name).unwrap_or(0);
+        if name == self.name {
+            info!("the network is back after {after} s");
+        } else {
+            info!("{name} instead of {} after {after} s", self.name);
+        }
+        self.arrive();
+    }
+
+    /// Joins the network that was lost, or the others of the user in turn, without waiting for the result.
+    fn try_again(&mut self, others: bool) {
+        let reason = self.reason.load(Ordering::Relaxed);
+        let failed = reason != 0;
+        let since = self.tried.map_or(Duration::MAX, |last| last.elapsed());
+        if !plan::joins_again(self.tries, since, failed) {
             return;
         }
-        if self.tried.replace(Instant::now()).is_none() {
-            warn!("network lost, joining again");
+        if failed && self.aimed == self.name {
+            // What the lost network says now: when it is only away, it is soon worth going back to it.
+            let name = self.name.clone();
+            self.note_failure(&name, reason);
+        }
+        self.tries += 1;
+        let next = others.then(|| self.next_instead()).flatten();
+        self.tried = Some(Instant::now());
+        self.reason.store(0, Ordering::Relaxed);
+        if let Some(next) = next
+            && let Err(e) = self.aim(&next)
+        {
+            warn!("network: {e}");
+        }
+        if self.wifi.wifi().driver().is_sta_connected().unwrap_or(false) {
+            // Joined, but it gave no address.
+            let _ = self.wifi.wifi_mut().disconnect();
         }
         let _ = self.wifi.wifi_mut().connect();
+    }
+
+    /// The network of this turn, among those that are there.
+    fn next_instead(&mut self) -> Option<Known> {
+        // The search fails while a connection is in progress.
+        let _ = self.wifi.wifi_mut().disconnect();
+        let seen = self.search().unwrap_or_default();
+        let networks = plan::instead(&self.config, &seen, &self.name);
+        self.turn += 1;
+        let next = plan::of_turn(&networks, self.turn - 1).cloned()?;
+        info!("joining {}, {} networks in reach", next.name, seen.len());
+        Some(next)
     }
 
     /// Joins the next network that could work, without waiting for the result.
@@ -421,7 +582,8 @@ impl Wifi {
         // The search fails while a connection is in progress.
         let _ = self.wifi.wifi_mut().disconnect();
         let seen = self.search().unwrap_or_default();
-        let networks = plan::to_try(&self.config, &seen, &self.failed);
+        let failed: Vec<String> = self.failed.iter().map(|failure| failure.name.clone()).collect();
+        let networks = plan::to_try(&self.config, &seen, &failed);
         if first {
             info!("{} networks in reach, trying again {} of them or hidden", seen.len(), networks.len());
         }
@@ -432,51 +594,93 @@ impl Wifi {
         }
     }
 
-    /// Goes back to a network of the user as soon as one is there, after joining one that nobody chose.
-    fn look_for_known(&mut self, quiet: Duration) {
-        if !plan::looks_for_known(!self.config.known.is_empty(), quiet, self.searched.elapsed()) {
-            return;
-        }
-        self.searched = Instant::now();
-        let seen = self.search().unwrap_or_default();
-        if let Some(known) = plan::to_go_back_to(&self.config, &seen, &self.failed, self.start.elapsed()) {
-            info!("{} is there, restarting", known.name);
-            reset::restart();
-        }
+    /// Goes back to a network of the user as soon as one is there, after joining one that nobody chose. Returns
+    /// whether to restart for it.
+    fn look_for_known(&mut self, quiet: Duration) -> bool {
+        plan::looks_for_known(!self.config.known.is_empty(), quiet, self.searched.elapsed())
+            && self.find_better().is_some_and(|known| {
+                info!("{} is there, restarting", known.name);
+                true
+            })
     }
 
-    /// Joins the network again when nothing goes through any more.
-    fn check_link(&mut self) {
+    /// The same from another network of the user, such as after a power cut when the router starts slowly.
+    fn look_for_preferred(&mut self) -> bool {
+        let Some(known) = self.find_better() else {
+            self.searches += 1;
+            return false;
+        };
+        // Its fixed address needs a restart.
+        if self.settings.str_len("fixed").is_ok_and(|length| length.is_some()) {
+            info!("{} is there, restarting", known.name);
+            return true;
+        }
+        info!("{} is there, joining it", known.name);
+        let _ = self.wifi.wifi_mut().disconnect();
+        if let Err(e) = self.aim(&known).and_then(|()| self.wifi.wifi_mut().connect()) {
+            warn!("network: {e}");
+        }
+        // Not a trouble. If that fails, all of them have their turn.
+        self.lost = Some(Instant::now());
+        (self.tried, self.tries) = (self.lost, 1);
+        self.note_failure(&known.name, 0);
+        false
+    }
+
+    fn find_better(&mut self) -> Option<Known> {
+        self.searched = Instant::now();
+        let seen = self.search().unwrap_or_default();
+        let running = self.start.elapsed();
+        plan::to_go_back_to(&self.config, &seen, &self.failed, running, &self.name).cloned()
+    }
+
+    /// Joins the network again when nothing goes through any more. Returns whether only a restart is left.
+    fn check_link(&mut self) -> bool {
         if self.checked.elapsed() < self.link.every() {
-            return;
+            return false;
         }
         self.checked = Instant::now();
-        let interface = self.wifi.wifi().sta_netif();
-        let Ok(router) = interface.get_ip_info().map(|info| info.subnet.gateway) else { return };
-        // It always waits for the interval, even after the answer.
-        let one = Ping {
-            count: 1,
-            interval: Duration::from_millis(20),
-            timeout: Duration::from_secs(1),
-            ..Default::default()
-        };
-        let answered =
-            EspPing::new(interface.get_index()).ping(router, &one).is_ok_and(|all| all.received > 0);
-        match self.link.hear(answered) {
+        self.signal = self.current().map_or(self.signal, |(_, signal)| signal);
+        let silent_for = self.link.silent_for();
+        let (answered, resting) = (self.is_router_there(), self.resting);
+        match self.link.hear(answered, resting) {
             Beat::Fine | Beat::Unknown => {}
             Beat::Back => info!("the router answers again"),
-            Beat::Silent(silences) => warn!("the router does not answer ({silences} of {})", plan::SILENCES),
+            Beat::BackAwake => {
+                info!("the router answers again, now that the wifi does not rest");
+                let now = self.now();
+                self.health.woke(now, &self.name, self.signal, silent_for);
+            }
+            Beat::Restless => {
+                let now = self.now();
+                self.health.judge(now, &self.name, false);
+            }
+            Beat::Silent(silences) => {
+                let rest = if resting { ", the wifi rests" } else { "" };
+                warn!("the router does not answer ({silences} of {}{rest})", plan::SILENCES);
+            }
             Beat::Restart => {
                 warn!("the router still does not answer, restarting");
-                reset::restart();
+                return true;
             }
             Beat::JoinAgain => {
                 warn!("the router does not answer, joining the network again");
-                if let Err(e) = self.wifi.disconnect().and_then(|()| self.wifi.connect()) {
-                    warn!("network: {e}");
-                }
+                self.silent = true;
+                let _ = self.wifi.wifi_mut().disconnect();
             }
         }
+        false
+    }
+
+    /// Asks the router for a sign of life. Some only answer to names.
+    fn is_router_there(&self) -> bool {
+        let interface = self.wifi.wifi().sta_netif();
+        let Ok(router) = interface.get_ip_info().map(|info| info.subnet.gateway) else { return false };
+        // It always waits for the interval, even after the answer.
+        let one =
+            Ping { count: 1, interval: Duration::from_millis(20), timeout: ANSWER, ..Default::default() };
+        let ping = EspPing::new(interface.get_index()).ping(router, &one);
+        ping.is_ok_and(|all| all.received > 0) || interface.get_dns() == router && answers_names(router)
     }
 
     /// Changes to a stronger access point of the same network, in a house that has several.
@@ -490,9 +694,11 @@ impl Wifi {
         let best = same.map(|other| other.signal_strength).max().unwrap_or(i8::MIN);
         info!("weak signal: {} dBm, best other access point: {best} dBm", current.signal_strength);
         if plan::roams(current.signal_strength, best) {
-            // Joins the strongest one.
-            self.wifi.disconnect()?;
-            self.wifi.connect()?;
+            // Joins the strongest one, as after a loss but at once.
+            self.wifi.wifi_mut().disconnect()?;
+            self.wifi.wifi_mut().connect()?;
+            self.lost = Some(Instant::now());
+            (self.tried, self.tries) = (self.lost, 1);
         }
         Ok(())
     }
@@ -585,6 +791,9 @@ impl Wifi {
     pub fn set_config(&mut self, config: &WifiConfig) -> Result<(), String> {
         self.store(config, &config.to_json()?).map_err(|e| e.to_string())?;
         self.config = config.clone();
+        if config.known.is_empty() {
+            self.health.forget();
+        }
         Ok(())
     }
 
@@ -611,6 +820,8 @@ impl Wifi {
             welcome: self.welcome,
             refused: self.refused.clone().filter(|name| self.config.knows(name)),
             nowhere: self.config.nowhere.clone(),
+            restless: self.joined && self.health.is_restless(&self.name),
+            losses: self.health.recent(self.now()),
         }
     }
 }
@@ -649,12 +860,28 @@ fn reaches_internet() -> Result<bool, EspError> {
     let clock = EspSntp::new(&SntpConf::default())?;
     let start = Instant::now();
     while start.elapsed() < PATIENCE {
+        guard::is_well();
         if clock.get_sync_status() == SyncStatus::Completed {
             return Ok(true);
         }
         thread::sleep(Duration::from_millis(100));
     }
     Ok(false)
+}
+
+/// Whether this server of names answers at all. What it says does not matter.
+fn answers_names(server: Ipv4Addr) -> bool {
+    /// Asks for the servers of the root, with the number 1.
+    const QUESTION: [u8; 17] = [0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1];
+    let ask = || {
+        let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))?;
+        socket.set_read_timeout(Some(ANSWER))?;
+        socket.connect((server, 53))?;
+        socket.send(&QUESTION)?;
+        socket.recv(&mut [0; 32])
+    };
+    // The end of a long answer is dropped.
+    ask().is_ok_and(|length| length > 0)
 }
 
 /// How many phones and computers are on the network of the device.

@@ -83,7 +83,7 @@ export function PowerSection({ settings }: { settings: Config['power'] }) {
     </div>
     <div>
       <Toggle label={t`Slow down at rest`} text={t`80 MHz between two readings, and full speed as soon as there is work.`} value={form.rest} set={rest => change({ rest })} />
-      <Toggle label={t`Let the Wi-Fi rest too`} text={t`While nobody looks at these pages: the biggest saving.`} value={form.wifi_rest} set={wifi_rest => change({ wifi_rest })} />
+      <Toggle label={t`Let the Wi-Fi rest too`} text={device.wifi.restless ? t`Not with your router, which does not bear it: the device noticed, and keeps the Wi-Fi awake.` : t`While nobody looks at these pages: the biggest saving.`} value={form.wifi_rest} set={wifi_rest => change({ wifi_rest })} />
       {temperature && <Row label={t`Temperature of the chip`} text={isHot(all) ? t`Too hot: give it some air, or a lower speed.` : t`Always warmer than the air around it.`}>{temperature}</Row>}
       {took > 0 && <Row label={t`Last reading`}>{t`${number(took / 1000, 1)} s`}</Row>}
     </div>

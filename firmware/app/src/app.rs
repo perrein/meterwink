@@ -283,6 +283,7 @@ impl<B: Board> App<B> {
         self.settle();
         // The web server answers some requests by itself.
         self.access.lock(self.locked());
+        self.connect_late();
         // Several requests at once only ask for one reading.
         let mut wanted = false;
         if let Some(reset) = self.board.asked_reset() {

@@ -71,6 +71,8 @@ input:not([type=checkbox], [type=range], [type=color]), select, textarea {
 .field { display: flex; flex-direction: column; gap: .375rem; font-weight: 600; }
 .field :is(input, textarea, select) { width: 100%; font-weight: 400; }
 textarea { resize: vertical; }
+.sieve { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sieve > * { flex: 1 1 9rem; min-width: 0; }
 .log { max-height: 24rem; padding: .75rem 1rem 1.75rem; mask: linear-gradient(#000 calc(100% - 2rem), transparent); overflow: auto; border-radius: .5rem; background: var(--pale); }
 .aside .segments { background: var(--paper); }
 .aside .segments button[aria-pressed] { background: none; }

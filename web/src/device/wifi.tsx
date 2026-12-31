@@ -7,9 +7,9 @@ import { get, put, type Addressing, type Network, type State, type WifiSettings 
 import { t } from '../base/i18n';
 import { config, page, state } from '../base/store';
 import { Joining } from './joining';
+import { Connection } from './connection';
+import { Reach, byStrength, strength } from '../parts/reach';
 import { Button, Dialog, Field, Icon, Row, Toggle, Wait, tell } from '../parts/ui';
-
-export const strength = (dbm: number) => dbm > -60 ? t`excellent` : dbm > -70 ? t`good` : dbm > -80 ? t`weak` : t`very weak`;
 
 /** Whether the device tried this open network and found no Internet behind it. */
 const isDeadEnd = (name: string) => !!state.value?.device.wifi.nowhere.includes(name);
@@ -72,9 +72,9 @@ export function Search({ wanted, trying }: { wanted?: string; trying?: (yes: boo
   if (failed) return <><p class="message">{failed}</p><Button act={search}>{t`Search again`}</Button></>;
   if (!networks) return <p class="busy-text">{t`Searching for networks…`}</p>;
   return <>
-    {networks.length ? <ul class="networks">{networks.map(network => <li key={network.name}>
+    {networks.length ? <ul class="networks">{byStrength(networks).map(network => <li key={network.name}>
       <button type="button" onClick={() => setChosen(network)}>
-        <strong>{network.name}</strong><span>{isDeadEnd(network.name) ? t`no Internet` : strength(network.signal)}</span><Icon name={network.secured ? 'lock' : 'next'} />
+        <Reach signal={network.signal} /><strong>{network.name}</strong><span>{isDeadEnd(network.name) ? t`no Internet` : strength(network.signal)}</span><Icon name={network.secured ? 'lock' : 'next'} />
       </button>
     </li>)}</ul> : <p>{t`No network found. The device only sees 2.4 GHz networks.`}</p>}
     <div class="actions">
@@ -158,7 +158,7 @@ function Ladder({ device, settings, save, again }: { again: (name: string) => vo
   return <>
     <ol class="ladder">
       {!alone && known.map((name, i) => <Rung key={name} place={i + 1} name={name} on={network?.name === name}
-        text={network?.name === name ? t`Connected, ${strength(network.signal)} signal` : wifi.refused === name ? t`Refuses the password` : t`Known`}
+        text={network?.name === name ? <><Reach signal={network.signal} />{t`Connected, ${strength(network.signal)} signal`}</> : wifi.refused === name ? t`Refuses the password` : t`Known`}
         more={changed === name && <>
           {i > 0 && <Button act={() => save({ known: [name, ...known.filter(other => other !== name)] })}>{t`Prefer`}</Button>}
           <Button act={() => again(name)}>{t`Type its password`}</Button>
@@ -168,7 +168,7 @@ function Ladder({ device, settings, save, again }: { again: (name: string) => vo
       </Rung>)}
       {!alone && <Rung place={known.length + 1} name={t`An open network`} on={!!network && !known.includes(network.name)}
         text={<>
-          {network && !known.includes(network.name) ? t`Connected to ${network.name}, ${strength(network.signal)} signal` : t`Only if it leads to the Internet`}
+          {network && !known.includes(network.name) ? <><Reach signal={network.signal} />{t`Connected to ${network.name}, ${strength(network.signal)} signal`}</> : t`Only if it leads to the Internet`}
           {open && wifi.nowhere.length > 0 && <><br />{t`Tried last, without Internet: ${wifi.nowhere.join(', ')}`}</>}
         </>}>
         <input type="checkbox" class="switch" aria-label={t`Join an open network`} checked={open}
@@ -236,6 +236,7 @@ export function WifiPane({ device }: { device: State['device'] }) {
         </Row>}
         {fixing && addressing && <Address current={addressing} fixed={device.fixed_address} close={() => setFixing(false)} />}
         <Row label={t`Name on the network`} text={<a href="#device/name">{name}.local</a>} />
+        {!wifi.alone && <Connection wifi={wifi} />}
       </div>
     </div>
     {joining && <Dialog close={() => setJoining(null)}>

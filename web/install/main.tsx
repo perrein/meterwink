@@ -9,6 +9,7 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import logo from '../../logo/logo-dark.svg';
 import type { Network } from '../src/base/api';
+import { Reach, byStrength, strength } from '../src/parts/reach';
 import { Bend, Thread } from '../src/parts/flow';
 import { CHOSEN, CODE, keepLanguage, t } from '../src/base/i18n';
 import { LanguageMenu } from '../src/parts/language';
@@ -222,9 +223,9 @@ function Networks({ networks, join }: { networks: Network[]; join: (name: string
     if (password && password.length < 8) throw new Error(t`A Wi-Fi password has at least 8 characters.`);
     join(name, password);
   };
-  return <ul class="networks">{networks.map(network => <li key={network.name}>
+  return <ul class="networks">{byStrength(networks).map(network => <li key={network.name}>
     <button type="button" aria-expanded={chosen === network} onClick={() => { setChosen(network); setPassword(''); }}>
-      <strong>{network.name}</strong><Icon name={network.secured ? 'lock' : 'next'} />
+      <Reach signal={network.signal} /><strong>{network.name}</strong><span>{strength(network.signal)}</span><Icon name={network.secured ? 'lock' : 'next'} />
     </button>
     {chosen === network && <form class="stack" onSubmit={e => e.preventDefault()}>
       {network.secured && <Field label={t`Password`}>

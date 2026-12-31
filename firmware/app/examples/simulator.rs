@@ -2,7 +2,7 @@
 //! instead of a camera. Open http://localhost:8080
 //!
 //! With the argument `new`, starts as a device that was never set up. With `unformatted`, its memory card has to be
-//! formatted.
+//! formatted. With `trouble`, its network was lost several times.
 
 #[path = "../../reader/tests/sample/mod.rs"]
 #[allow(dead_code)]
@@ -16,7 +16,8 @@ use std::sync::LazyLock;
 use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs};
 
-use log::{Level, Log, Metadata, Record};
+use log::{Level, Log, Metadata, Record, info, warn};
+use meter_app::health::{Cause, Cure, Trouble};
 use meter_app::mqtt::{Connection, Event, Message};
 use meter_app::services::{Request, Service};
 use meter_app::{
@@ -27,6 +28,10 @@ use meter_app::{
 
 /// The first is there unless another one is chosen.
 const BOARDS: [&str; 3] = ["Simulator", "Simulator without a lamp", "Simulator without a camera"];
+
+fn has_trouble() -> bool {
+    env::args().any(|argument| argument == "trouble")
+}
 
 struct Computer {
     board: Option<&'static str>,
@@ -137,6 +142,8 @@ impl Board for Computer {
                 welcome: false,
                 refused: refused.map(|known| known.name.clone()),
                 nowhere: self.wifi.nowhere.clone(),
+                restless: has_trouble() && joined.is_some(),
+                losses: self.troubles().len() / 2,
             },
             address: "localhost:8080".into(),
             addressing: self.fixed.or(joined.map(|_| Addressing {
@@ -162,6 +169,30 @@ impl Board for Computer {
 
     fn wifi(&self) -> WifiConfig {
         self.wifi.clone()
+    }
+
+    /// `trouble`: as with a router that does not bear a Wi-Fi that rests.
+    fn troubles(&self) -> Vec<Trouble> {
+        if !has_trouble() {
+            return Vec::new();
+        }
+        let now = self.time().unwrap_or(0);
+        let trouble = |ago, cause, reason, signal, resting, seconds, cure| Trouble {
+            time: Some(now - ago),
+            network: "Home".into(),
+            cause,
+            reason,
+            signal,
+            resting,
+            seconds,
+            cure,
+        };
+        vec![
+            trouble(190_000, Cause::Gone, 201, -61, true, Some(214), Some(Cure::Restart)),
+            trouble(93_000, Cause::Refused, 15, -60, false, Some(48), Some(Cure::Other)),
+            trouble(12_000, Cause::Dismissed, 4, -58, true, Some(4), Some(Cure::Joined)),
+            trouble(9_000, Cause::Silent, 0, -58, true, Some(9), Some(Cure::Awake)),
+        ]
     }
 
     fn set_wifi(&mut self, config: &WifiConfig) -> Result<(), String> {
@@ -304,7 +335,15 @@ fn main() -> io::Result<()> {
         fs::remove_dir_all(&folder)?;
     }
     fs::create_dir_all(&folder)?;
-    journal::start(Box::new(Print)).map_err(|e| io::Error::other(e.to_string()))?;
+    journal::start(Box::new(Print), None).map_err(|e| io::Error::other(e.to_string()))?;
+    if has_trouble() {
+        info!(target: "meter_device", "version 0.1.1, started after: Software");
+        let network = "meter_device::network";
+        warn!(target: network, "network lost (4, -58 dBm, the wifi was resting)");
+        info!(target: network, "the network is back after 4 s");
+        info!(target: network, "Home does not bear a wifi that rests");
+        warn!(target: "meter_device::camera", "camera: not found");
+    }
     let mut wifi = WifiConfig::default();
     if !new {
         wifi.choose("Garden", "password");

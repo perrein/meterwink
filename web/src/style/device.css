@@ -98,6 +98,17 @@ div:has(> .paces) { container-type: inline-size; }
 .networks li > button { width: 100%; min-height: 3.75rem; padding: 0; border-radius: 0; background: none; color: inherit; font-weight: 400; }
 .networks strong { flex: 1; font-size: 1.125rem; text-align: left; overflow-wrap: anywhere; }
 .networks .icon { width: 1.25rem; height: 1.25rem; }
+/* How strong a network is: the bars that it lacks stay, pale. */
+.reach { flex: none; width: 1.5rem; height: 1.25rem; fill: color-mix(in srgb, currentColor 22%, transparent); }
+.reach .on { fill: currentColor; }
+.networks .reach { margin-right: .375rem; }
+.ladder .reach { width: 1.125rem; height: .9375rem; margin-right: .375rem; }
+
+/* What went wrong with the network */
+.troubles li { display: grid; gap: .125rem; padding: .75rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.troubles li:first-child { border-top: 0; padding-top: 0; }
+.troubles :is(time, small) { color: var(--soft); font-size: .9375rem; }
+.troubles .bad strong::before { content: ""; display: inline-block; width: .625rem; height: .625rem; margin-right: .5rem; border-radius: .125rem; background: var(--brass); }
 
 /* What takes the power */
 .energy strong { display: block; font: 600 2rem/1.1 Saira, Before, sans-serif; }

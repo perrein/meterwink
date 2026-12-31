@@ -61,6 +61,10 @@ pub struct WifiState {
     pub refused: Option<String>,
     /// The networks without password that led nowhere.
     pub nowhere: Vec<String>,
+    /// Whether this router does not bear a Wi-Fi that rests, so that it does not.
+    pub restless: bool,
+    /// How many times the network was lost within a day.
+    pub losses: usize,
 }
 
 /// Limits of the Wi-Fi standard.

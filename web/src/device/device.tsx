@@ -20,7 +20,8 @@ import { InfluxSection, LINKS, MqttSection, WebhookSection } from './services';
 import { config, loadReference, part, photo, readNow, refresh, shown, state, step, wide } from '../base/store';
 import { Brand, Button, Dialog, Field, Head, Icon, Loading, More, Range, Row, Toggle, TopBar, tell } from '../parts/ui';
 import { UpdateSection } from './update';
-import { WifiPane, loadWifi, strength } from './wifi';
+import { WifiPane, loadWifi } from './wifi';
+import { strength } from '../parts/reach';
 import { hasPlaces, save, type Work } from '../setup/work';
 
 interface PaneProps { device: State; settings: Config }

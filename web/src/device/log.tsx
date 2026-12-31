@@ -3,24 +3,29 @@
 import { Fragment } from 'preact';
 import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
-import { call, type Config } from '../base/api';
+import { call, get, type Config, type Trouble } from '../base/api';
 import { PROBLEMS } from '../parts/counter';
 import { saveSettings } from '../parts/form';
 import { LANGUAGE, inside, t, written } from '../base/i18n';
 import { config, state } from '../base/store';
 import { Button, Row, Segments, download, tell } from '../parts/ui';
 
-interface Line { when: string; day: string; bad: boolean; text: string; times: number }
+/** What a line is about. */
+type Area = 'wifi' | 'reading' | 'sending' | 'device';
+const AREAS: Record<'all' | Area, string> = { all: t`every subject`, wifi: t`the Wi-Fi`, reading: t`the readings`, sending: t`what is sent`, device: t`the device itself` };
 
-/** A line is its time, or the seconds since the start, then how serious it is, then what happened. */
+interface Line { when: string; day: string; bad: boolean; area: Area; text: string; times: number }
+
+/** A line is its time, or the seconds since the start, then how serious it is, what it is about, and what happened. */
 function parse(line: string): Line {
-  const [, time = '', level, text = line] = /^(\S+Z|\+\d+ s) ([A-Z]+) (.*)$/.exec(line) ?? [];
+  const [, time = '', level, area = 'device', text = line] = /^(\S+Z|\+\d+ s) ([A-Z]+) (?:(wifi|reading|sending|device) )?(.*)$/.exec(line) ?? [];
   const date = time.endsWith('Z') ? new Date(time) : null;
   const read = reading(text);
   return {
     when: date ? date.toLocaleTimeString(LANGUAGE) : time,
     day: date ? date.toLocaleDateString(LANGUAGE, { weekday: 'long', day: 'numeric', month: 'long' }) : '',
     bad: read?.bad ?? (level === 'WARN' || level === 'ERROR'),
+    area: area as Area,
     text: read?.text ?? event(text),
     times: 1,
   };
@@ -31,16 +36,23 @@ const EVENTS: [RegExp, (found: string) => string][] = [
   [/^version ([^,]+), started/, version => t`Started, version ${version}`],
   [/^no memory card/, () => t`No memory card`],
   [/^joining the network again/, () => t`Joining the network again`],
-  [/^joining (.+)/, name => t`Joining ${name}`],
+  [/^joining (.+?)(?:, \d+ networks in reach)?$/, name => t`Joining ${name}`],
   [/^network: password refused/, () => t`The network refuses the password`],
   [/^(.+) leads nowhere$/, name => t`${name} does not lead to the Internet`],
   [/^network lost/, () => t`The network is lost, the device joins it again`],
-  [/^the network is back/, () => t`The network is back`],
+  [/^the network is back after (\d+) s/, seconds => t`The network is back after ${seconds} s`],
+  [/^(.+) instead of .+ after \d+ s$/, name => t`${name} is joined instead`],
+  [/^(.+) does not bear a wifi that rests/, name => t`${name} does not bear a Wi-Fi that rests, so it stays awake`],
+  [/^(.+) is not disturbed by a wifi that rests/, name => t`${name} is not disturbed by a Wi-Fi that rests`],
+  [/^the wifi may rest again on (.+), to see/, name => t`The Wi-Fi may rest again on ${name}, to see`],
+  [/^(.+) is there, joining it/, name => t`${name} is there, the device goes back to it`],
+  [/^the router answers again, now that/, () => t`The router only answers when the Wi-Fi does not rest`],
   [/^the network does not come back/, () => t`The network does not come back`],
   [/^the router does not answer/, () => t`The router does not answer`],
   [/^the router answers again/, () => t`The router answers again`],
   [/^a network is there, restarting/, () => t`A network is there, the device restarts`],
   [/^(?:still no network|still no answer), restarting/, () => t`Still no network, the device restarts`],
+  [/^the router still does not answer, restarting/, () => t`The router still does not answer, the device restarts`],
   [/^(.+) is there, restarting/, name => t`${name} is there, the device restarts`],
   [/^weak signal: (-?\d+ dBm)/, signal => t`Weak signal: ${signal}`],
   [/^nobody came to the new address/, () => t`Nobody came to the new address, the one before is back`],
@@ -55,7 +67,7 @@ const EVENTS: [RegExp, (found: string) => string][] = [
   [/^version (\S+) replaced version/, version => t`Version ${version} is installed`],
   [/^version (\S+) did not work/, version => t`Version ${version} did not work, the one before is back`],
   [/^installing version (.+)/, version => t`Installing version ${version}`],
-  [/^the device crashed/, () => t`The device stopped by itself`],
+  [/^the device (?:crashed|cannot go on)/, () => t`The device stopped by itself`],
   [/^camera started again/, () => t`The camera started again`],
   [/^trying again: /, () => t`Not sure, taking another photo`],
   [/^button pressed/, () => t`Button pressed`],
@@ -114,11 +126,25 @@ export function LastLines() {
   </>;
 }
 
-/** All that the device noted since it started. It follows the device. */
+/** Only the server of a web address: what follows can be a secret. */
+const server = (url: string) => { try { return `${new URL(url).origin}/…`; } catch { return url && '…'; } };
+
+/** All that helps someone else to understand a problem. The device never gives its passwords, and what else opens something is left out. */
+async function diagnose(text: string) {
+  const [troubles, settings] = await Promise.all([get<Trouble[]>('network'), get<Config>('config')]);
+  const parts = { state: { ...state.peek(), live: undefined }, troubles, settings: { ...settings, webhook: { ...settings.webhook, url: server(settings.webhook.url) } } };
+  const pieces = Object.entries(parts).map(([name, part]) => `== ${name}\n${JSON.stringify(part, null, 1)}\n`);
+  download('meterwink-diagnostic.txt', 'text/plain', [...pieces, `== log\n${text}`].join('\n'));
+}
+
+/** The last things that the device noted. It follows the device. */
 export function Log() {
   const [shown, show] = useState<'all' | 'bad'>('all');
+  const [area, setArea] = useState<'all' | Area>('all');
+  const [words, setWords] = useState('');
   // The device tells its state at least every ten seconds.
-  const text = useLog(state.value), all = lines(text), chosen = shown === 'bad' ? all.filter(line => line.bad) : all;
+  const text = useLog(state.value), all = lines(text), wanted = words.trim().toLowerCase();
+  const chosen = all.filter(line => (shown === 'all' || line.bad) && (area === 'all' || line.area === area) && line.text.toLowerCase().includes(wanted));
   const detail = config.value?.log;
   return <>
     {detail && <Row label={t`What is noted`} text={detail === 'everything' && t`Only to look for a problem: there is room for the last 200 lines.`} control wide={detail === 'everything'}>
@@ -129,7 +155,17 @@ export function Log() {
       </select>
     </Row>}
     <Segments label={t`Lines to show`} names={{ all: t`Everything`, bad: t`Problems` }} value={shown} set={show} />
-    <div class="log" tabIndex={0}>{chosen.length ? <List all={chosen} /> : text !== null && <p class="soft">{text ? t`No problem since the device started.` : t`Nothing yet`}</p>}</div>
-    <div><Button disabled={!text} act={() => download('log.txt', 'text/plain', text!)}>{t`Save to a file`}</Button></div>
+    <div class="sieve">
+      <select aria-label={t`What the lines are about`} value={area} onChange={e => setArea(e.currentTarget.value as typeof area)}>
+        {Object.entries(AREAS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+      </select>
+      <input type="search" aria-label={t`Words to find`} placeholder={t`Words to find`} value={words} onInput={e => setWords(e.currentTarget.value)} />
+    </div>
+    <div class="log" tabIndex={0}>{chosen.length ? <List all={chosen} /> : text !== null && <p class="soft">{!text ? t`Nothing yet` : wanted || area !== 'all' ? t`No such line.` : t`No problem noted.`}</p>}</div>
+    <div class="actions">
+      <Button disabled={!text} act={() => download('log.txt', 'text/plain', text!)}>{t`Save to a file`}</Button>
+      <Button disabled={!text} act={() => diagnose(text!)}>{t`Diagnostic file`}</Button>
+    </div>
+    <p class="soft">{t`The diagnostic file adds the settings and the troubles of the Wi-Fi, to ask someone for help. It has the names of your networks, but no password.`}</p>
   </>;
 }

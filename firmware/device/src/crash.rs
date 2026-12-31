@@ -4,6 +4,7 @@
 
 use std::cell::UnsafeCell;
 use std::panic;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use esp_idf_svc::hal::reset::ResetReason;
 use log::warn;
@@ -29,6 +30,25 @@ unsafe impl Sync for Kept {}
 
 #[unsafe(link_section = ".rtc_noinit")]
 static KEPT: Kept = Kept(UnsafeCell::new(Message { mark: 0, length: 0, text: [0; LONGEST] }));
+
+/// Room for the last lines of the log, about fifty. A restart does not erase it either.
+const LOG: usize = 4096;
+
+struct Log(UnsafeCell<[u8; LOG]>);
+
+// SAFETY: only `memory` uses it, once.
+unsafe impl Sync for Log {}
+
+#[unsafe(link_section = ".rtc_noinit")]
+static LINES: Log = Log(UnsafeCell::new([0; LOG]));
+
+/// The memory for the log, the first time only.
+pub fn memory() -> Option<&'static mut [u8]> {
+    static TAKEN: AtomicBool = AtomicBool::new(false);
+    let first = !TAKEN.swap(true, Ordering::Relaxed);
+    // SAFETY: nobody else has it, and any content is valid.
+    first.then(|| unsafe { LINES.0.get().as_mut() }).flatten().map(|lines| &mut lines[..])
+}
 
 /// What the next start finds.
 fn keep(text: &str) {

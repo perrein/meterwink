@@ -123,6 +123,13 @@ impl<B: Board> App<B> {
         };
     }
 
+    /// The network was missing when the settings were saved, or came since the start: the server waits for its turn.
+    pub(super) fn connect_late(&mut self) {
+        if self.link == Link::Off && self.config.mqtt.enabled && self.board.state().network.is_some() {
+            self.connect();
+        }
+    }
+
     /// Without a connection the messages are lost: the state is sent again after connecting.
     pub(super) fn publish(&mut self, messages: &[Message]) {
         for message in messages {

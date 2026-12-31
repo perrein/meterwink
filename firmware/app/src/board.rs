@@ -6,6 +6,7 @@ pub(crate) mod report;
 pub(crate) mod reset;
 use serde::Serialize;
 
+use crate::health::Trouble;
 use crate::mqtt::{Connection, Event, Message};
 use crate::services::{Request, Service};
 use crate::{Addressing, Camera, Card, FreePin, Light, PinConfig, Power, Reset, WifiConfig, WifiState};
@@ -39,6 +40,8 @@ pub trait Board {
     /// The Wi-Fi networks in reach.
     fn networks(&mut self) -> Result<Vec<Network>, String>;
     fn wifi(&self) -> WifiConfig;
+    /// The last troubles of the network.
+    fn troubles(&self) -> Vec<Trouble>;
     /// Remembers it. Some of it only counts from the next start.
     fn set_wifi(&mut self, config: &WifiConfig) -> Result<(), String>;
     /// Uses a fixed address, or `None` to ask the router for one, and restarts. If nobody opens the

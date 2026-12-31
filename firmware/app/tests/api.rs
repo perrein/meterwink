@@ -6,6 +6,7 @@ mod sample;
 
 use std::collections::{BTreeMap, VecDeque};
 
+use meter_app::health::Trouble;
 use meter_app::mqtt::{Connection, Event, Message};
 use meter_app::services::{Request, Service};
 use meter_app::{
@@ -146,6 +147,9 @@ impl Board for &mut Bench {
     }
     fn wifi(&self) -> WifiConfig {
         self.wifi.clone()
+    }
+    fn troubles(&self) -> Vec<Trouble> {
+        Vec::new()
     }
     fn set_wifi(&mut self, config: &WifiConfig) -> Result<(), String> {
         self.wifi = config.clone();
@@ -542,6 +546,19 @@ fn no_network_is_only_a_problem_when_one_is_wanted() {
     app.board_mut().uptime = 22;
     app.tick();
     assert_eq!(app.board_mut().lights, [Light::Offline, Light::Off]);
+}
+
+#[test]
+fn the_server_of_the_values_is_joined_when_the_network_comes_back() {
+    let mut bench = Bench { offline: true, ..Bench::default() };
+    let mut app = App::new(&mut bench);
+    let mqtt = json!({"mqtt": {"enabled": true, "server": "ha.local"}});
+    assert_eq!(call(&mut app, "PUT", "/api/config", mqtt).0, 200);
+    app.tick();
+    assert_eq!(call(&mut app, "GET", "/api/state", json!(null)).1["mqtt"], "off");
+    app.board_mut().offline = false;
+    app.tick();
+    assert_eq!(call(&mut app, "GET", "/api/state", json!(null)).1["mqtt"], "connecting");
 }
 
 /// Handles an event, and returns the messages sent since the last call by topic.

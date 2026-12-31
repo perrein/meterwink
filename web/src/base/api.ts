@@ -164,6 +164,13 @@ export interface Last {
 
 export interface Network { name: string; signal: number; secured: boolean }
 
+/** A time when the network did not work. */
+export interface Trouble {
+  /** In seconds since 1970, or null before the clock was set. */
+  time: number | null; network: string; cause: 'gone' | 'dismissed' | 'refused' | 'silent'; reason: number; signal: number;
+  resting: boolean; seconds: number | null; cure: 'joined' | 'awake' | 'other' | 'restart' | null;
+}
+
 /** The passwords are never given. */
 export interface WifiSettings {
   /** The names of the networks to join, the preferred one first. */
@@ -211,7 +218,9 @@ export interface State {
     /** `speed` in MHz: less than the setting after the power was too weak. */
     speed: number; temperature: number | null; network: Network | null;
     /** `own`: the network of the device is there. `chosen`: the user chose the one joined. `refused`: the one that refuses the password. */
-    wifi: { alone: boolean; own: boolean; chosen: boolean; refused: string | null; nowhere: string[] };
+    wifi: { alone: boolean; own: boolean; chosen: boolean; refused: string | null; nowhere: string[];
+      /** `restless`: this router does not bear a Wi-Fi that rests, so it does not. `losses`: how many times within a day. */
+      restless: boolean; losses: number };
     address: string; addressing: Addressing | null; fixed_address: boolean; most_zoom: number;
     /** Why the device stopped by itself, until someone has seen it. */
     crash: { reason: string; report: boolean } | null };

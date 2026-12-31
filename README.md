@@ -117,9 +117,10 @@ folders, translate it, and add it to `LANGUAGES` in `web/src/base/i18n.ts`. The 
 | `PUT /api/pin/<name>` | Sets an output: `{"level": 0}` to `100` |
 | `PUT`, `DELETE /api/model/<name>` | Adds or removes a model (`.tflite`), named `dig-...` or `ana-...` |
 | `GET /api/archive`, `/<day>`, `/<day>/<file>` | Days on the memory card, files of a day, one file |
-| `GET /api/log` | Last lines of the log, since the start |
+| `GET /api/log` | Last 200 lines of the log: time, level, subject (`wifi`, `reading`, `sending` or `device`), text |
 | `GET /metrics` | State for Prometheus |
 | `GET /api/history` | Value at the end of each hour for 35 days, and the last readings |
+| `GET /api/network` | Last 30 troubles of the Wi-Fi, the last one at the end |
 | `GET /api/networks`, `PUT /api/network` | Wi-Fi networks in reach; joins one, and remembers the others. With `"later": true`, only keeps it for later |
 | `GET`, `PUT /api/wifi` | Names of the known networks (`known`, the preferred one first), `alone`, `open`, `password` of the network of the device |
 | `PUT /api/time` | Sets the clock when no network does: `{"time": <seconds since 1970>}` |
@@ -341,7 +342,7 @@ every ten minutes for one that is at least 8 dB stronger, and changes to it in s
 It remembers ten networks, and one can be given in advance, for the day the router is replaced: it waits behind the
 others. When the preferred one is missing or refuses the password, it tries the
 others, so a wrong password does not cut it off. When none works, at start or two minutes after losing
-the one in use, it creates its own, `Meter`, and keeps trying the others: every 20 seconds, or every two
+the one in use (see below), it creates its own, `Meter`, and keeps trying the others: every 20 seconds, or every two
 minutes while a phone is on `Meter`. It does not try while someone uses its pages.
 
 A new device also joins an open network by itself, if a time server answers through it: many open
@@ -353,9 +354,41 @@ that led nowhere are tried last.
 The device can also work for good without any other network. `Meter` can have a password. The clock is
 then set by the phones that open the pages: after a power cut, the readings have no time until then.
 
-It also asks the router for a sign of life every minute. After three silences in a row it joins the
-network again, and after three attempts it restarts. Several access points on the same channel slow each
-other down: give them the channels 1, 6 and 11.
+### When the network is lost
+
+| After | What the device does |
+|---|---|
+| at once, then 2, 5, 10 and every 15 seconds | joins the same network again |
+| 30 seconds | also tries the other known networks that are there, in turn, without a restart |
+| 2 minutes | creates `Meter`, and keeps trying |
+| 30 minutes without anything | restarts |
+
+A network can also look joined and carry nothing. So the device asks the router for a sign of life every 30 seconds, and
+every 2 seconds once it was silent. After two silences the Wi-Fi stops resting, after four the network is joined again,
+and after three attempts the device restarts. A router that never answers at all is not judged this way, and is only asked every 10 minutes.
+
+On a network that is not the preferred one, such as after a power cut when that router starts slowly, the device looks
+for the preferred one after 10 minutes, then less and less often, down to once an hour, and goes back to it when its
+signal is good.
+
+Whatever fails in the firmware, it starts again: nobody has to switch it off and on.
+
+### Routers that do not bear a Wi-Fi that rests
+
+At rest, the Wi-Fi only listens to some calls of the router, which keeps the messages meanwhile. Some routers lose them,
+or send the device away. Nothing tells in advance which ones, so the device finds out:
+
+- soon after joining, it asks the router ten times at rest, and the same awake if three answers are missing;
+- later, it notes each time that the router sent it away, was not heard, or only answered once the Wi-Fi was awake.
+  A weak signal, a wrong password or a router that was off for more than 40 seconds do not count.
+
+When the exam fails, or after two such events within 6 hours, the Wi-Fi does not rest any more on this network. That costs
+about 0.3 W. After a week the device tries again, as the router may have a new firmware, then after two, three and four
+weeks. If the losses go on as before, the rest was not the reason, and the Wi-Fi rests again.
+
+The Wi-Fi page tells all this, with the last 30 troubles: when, why, how long, and what solved them.
+
+Several access points on the same channel slow each other down: give them the channels 1, 6 and 11.
 
 ## Demonstration
 
@@ -418,6 +451,10 @@ After a crash, the Device page and the log show the reason, and the first readin
 minutes: if it is the cause, this leaves the time to change the settings. If its main thread does not answer for 5
 minutes, the device restarts by itself, as after a crash. A camera that does not answer
 is started again before the next photo.
+
+The end of the log, about fifty lines, outlives a restart, but not a power cut. The page shows one subject only, or the
+lines with some words. "Diagnostic file" puts the state, the settings, the troubles of the Wi-Fi and the log in one file,
+without any password, to ask for help.
 
 The log has three levels, `problems`, `normal` and `everything` (`log`). The last one also tells what each
 digit was seen as, how far the markers moved, the time of each step, the MQTT messages and what the libraries

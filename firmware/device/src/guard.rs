@@ -30,8 +30,9 @@ impl Guard {
         timer.every(Duration::from_secs(LOOK_EVERY.into()))?;
         Ok(Self { _timer: timer })
     }
+}
 
-    pub fn is_well(&self) {
-        SILENCE.store(0, Ordering::Relaxed);
-    }
+/// The main thread runs. What takes it long tells it in between.
+pub fn is_well() {
+    SILENCE.store(0, Ordering::Relaxed);
 }

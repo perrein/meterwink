@@ -7,16 +7,24 @@ use std::time::Duration;
 use super::wifi::{Known, WifiConfig};
 use crate::Network;
 
-/// How often a network that is lost, or was not there at start, is joined again. After a power cut, the
-/// router can take longer to start than the device.
+/// How long to wait after each failure to join a network that was just lost, in seconds: most come back at once.
+/// Then the last one again and again.
+const WAITS: [u64; 5] = [0, 2, 5, 10, 15];
+/// How long the router has to accept the device and to give it an address.
+pub const PATIENCE: Duration = Duration::from_secs(15);
+/// After this time without the network that was lost, the others of the user have their turn too.
+pub const ALONE: Duration = Duration::from_secs(30);
+/// How often a network that was not there at start is joined again. After a power cut, the router can take longer to
+/// start than the device.
 pub const JOIN_EVERY: Duration = Duration::from_secs(20);
 /// The same while a phone is on the network of the device: trying can cut it off. But a phone that joins
 /// it by itself must not keep the device away from the others.
 pub const JOIN_SELDOM: Duration = Duration::from_secs(120);
 /// After this time without the network joined, the device creates its own and looks for others.
 pub const GIVE_UP: Duration = Duration::from_secs(120);
-/// How long a network that just failed is left alone, once another one is joined.
+/// How long a network that just failed is left alone, once another one is joined. Shorter when it was only not there.
 pub const FORGIVE: Duration = Duration::from_secs(3600);
+pub const RETURN: Duration = Duration::from_secs(300);
 /// Only a restart is left after all this time without any network.
 pub const SETUP_TIME: Duration = Duration::from_secs(1800);
 /// How long the network of the device stays next to another one, for someone who could not get in.
@@ -31,11 +39,25 @@ pub const WEAK: i8 = -72;
 /// How much stronger it must be to change.
 pub const BETTER: i8 = 8;
 pub const SEARCH_EVERY: Duration = Duration::from_secs(600);
-/// How often the router is asked for a sign of life, and how often once it was silent.
-pub const PING_EVERY: Duration = Duration::from_secs(60);
-pub const PING_AGAIN: Duration = Duration::from_secs(10);
-/// Silences in a row after which the network is joined again.
-pub const SILENCES: u8 = 3;
+/// The same for a preferred network that never comes: less and less often, up to this.
+pub const SEARCH_SELDOM: Duration = Duration::from_secs(3600);
+/// Someone may still use the web interface.
+pub const USED: Duration = Duration::from_secs(10);
+/// How often the router is asked for a sign of life, how often once it was silent, and during the exam.
+pub const PING_EVERY: Duration = Duration::from_secs(30);
+pub const PING_AGAIN: Duration = Duration::from_secs(2);
+const PING_EXAM: Duration = Duration::from_secs(1);
+/// A router that never answered that many times is seldom asked again: each time, the device waits in vain.
+const DEAF: u8 = 3;
+const PING_SELDOM: Duration = Duration::from_secs(600);
+/// Silences in a row after which the Wi-Fi stops resting, and after which the network is joined again.
+const RESTLESS: u8 = 2;
+pub const SILENCES: u8 = 4;
+/// In an exam, how many times the router is asked, how many silences are too many while the Wi-Fi rests, and how many
+/// still show that it works without the rest.
+const QUESTIONS: u8 = 10;
+const TOO_MANY: u8 = 3;
+const FEW: u8 = 1;
 /// If joining again that many times changes nothing, only a restart is left.
 pub const ATTEMPTS: u8 = 3;
 
@@ -64,6 +86,12 @@ pub struct Sight {
     pub searched: Duration,
     /// Without a network joined: one accepted the device in the meantime, and gave it an address.
     pub reached: bool,
+    /// The user gave other networks, which this device can join without a restart.
+    pub others: bool,
+    /// The user prefers another network than the one joined.
+    pub second: bool,
+    /// How many times in a row the preferred one was searched, in vain.
+    pub searches: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,12 +99,16 @@ pub enum Step {
     Rest,
     /// The network was lost a moment ago: the same one, again.
     JoinAgain,
+    /// It is still not there: it and the others of the user, in turn.
+    JoinOther,
     /// It does not come back: the network of the device, next to the search of the others.
     MakeOwn,
     /// Nobody needs the network of the device any more: a restart removes it.
     EndWelcome,
     /// On a network that nobody chose: is one of the user there?
     LookForKnown,
+    /// On a network of the user: is one there that they prefer?
+    LookForPreferred,
     /// Is another access point stronger?
     Roam,
     /// Does data still go through?
@@ -96,14 +128,20 @@ pub fn step(sight: &Sight) -> Step {
         Step::Rest
     } else if sight.joined {
         if !sight.connected {
-            if sight.lost < GIVE_UP { Step::JoinAgain } else { Step::MakeOwn }
+            match sight.lost {
+                lost if lost >= GIVE_UP => Step::MakeOwn,
+                lost if lost >= ALONE && sight.others => Step::JoinOther,
+                _ => Step::JoinAgain,
+            }
         } else if sight.welcome {
             if quiet > QUIET && sight.running > WELCOME { Step::EndWelcome } else { Step::Rest }
         } else if sight.own {
             Step::LookForKnown
-        } else if quiet > QUIET && sight.searched > SEARCH_EVERY {
+        } else if sight.second && quiet > QUIET && sight.searched > search_every(sight.searches) {
+            Step::LookForPreferred
+        } else if !sight.second && quiet > QUIET && sight.searched > SEARCH_EVERY {
             Step::Roam
-        } else if quiet > PING_AGAIN {
+        } else if quiet > USED {
             Step::CheckLink
         } else {
             Step::Rest
@@ -118,6 +156,28 @@ pub fn step(sight: &Sight) -> Step {
     } else {
         Step::Rest
     }
+}
+
+/// How long to wait between two searches of the preferred network.
+fn search_every(searches: u32) -> Duration {
+    (SEARCH_EVERY * searches.saturating_add(1)).min(SEARCH_SELDOM)
+}
+
+/// Whether to try again to join a network that was lost, after that many tries, the last one that long ago. `failed`:
+/// the Wi-Fi said so, instead of still being busy with it.
+pub fn joins_again(tries: usize, since: Duration, failed: bool) -> bool {
+    let wait = Duration::from_secs(WAITS[tries.min(WAITS.len() - 1)]);
+    tries == 0 || since >= PATIENCE || failed && since >= wait
+}
+
+/// The networks of the user to try in turn when the one in use is lost: those that are there, or only the lost one.
+pub fn instead(config: &WifiConfig, seen: &[Network], lost: &str) -> Vec<Known> {
+    let mut networks = config.candidates(seen);
+    networks.retain(|known| {
+        known.name == lost
+            || config.knows(&known.name) && seen.iter().any(|network| network.name == known.name)
+    });
+    networks
 }
 
 /// Whether a new fixed address is given up: nobody came to it.
@@ -161,16 +221,46 @@ pub fn looks_for_known(knows_some: bool, quiet: Duration, searched: Duration) ->
     knows_some && quiet >= QUIET && searched >= SEARCH_EVERY
 }
 
-/// The network of the user to go back to. One that failed at this start is left alone for an hour.
+/// A network that could not be joined, or was lost.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failure {
+    pub name: String,
+    /// Since the start.
+    pub at: Duration,
+    /// It was only not there: that can change soon.
+    pub away: bool,
+}
+
+impl Failure {
+    /// Replaces what was known about the same network.
+    pub fn note(failures: &mut Vec<Self>, name: &str, at: Duration, away: bool) {
+        failures.retain(|failure| failure.name != name);
+        failures.push(Self { name: name.into(), at, away });
+    }
+
+    fn is_forgiven(&self, running: Duration) -> bool {
+        running > self.at + if self.away { RETURN } else { FORGIVE }
+    }
+}
+
+/// The network of the user to go back to, `current` being the one joined. One that failed is left alone for a while,
+/// and the device never leaves one for another that the user likes less, or that is too weak.
 pub fn to_go_back_to<'a>(
     config: &'a WifiConfig,
     seen: &[Network],
-    failed: &[String],
+    failed: &[Failure],
     running: Duration,
+    current: &str,
 ) -> Option<&'a Known> {
-    let forgiven = running > FORGIVE;
-    let there = |known: &&Known| seen.iter().any(|network| network.name == known.name);
-    config.known.iter().filter(there).find(|known| forgiven || !failed.contains(&known.name))
+    let better = config.known.iter().take_while(|known| known.name != current);
+    let is_second = config.knows(current);
+    better
+        .filter(|known| {
+            let there =
+                |network: &Network| network.name == known.name && (!is_second || !is_weak(network.signal));
+            seen.iter().any(there)
+        })
+        .find(|known| failed.iter().all(|one| one.name != known.name || one.is_forgiven(running)))
 }
 
 /// What an open network that nobody chose turned out to be.
@@ -231,12 +321,42 @@ pub fn is_weak(signal: i8) -> bool {
 }
 
 /// Whether data really goes through. The Wi-Fi can look connected and carry nothing.
+///
+/// It also tells whether the router bears a Wi-Fi that rests: by an exam soon after joining, then whenever a silence
+/// ends as soon as the Wi-Fi does not rest.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Link {
     /// Some routers never answer: their silence means nothing.
     answers: bool,
+    /// How many times it was asked without ever answering.
+    unanswered: u8,
     silences: u8,
     attempts: u8,
+    exam: Exam,
+    /// The Wi-Fi must not rest for now, to see whether that changes something.
+    awake: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Exam {
+    #[default]
+    ToDo,
+    /// While the Wi-Fi rests, then the same without the rest if there were too many silences.
+    Resting(Marks),
+    Awake(Marks),
+    Done,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Marks {
+    asked: u8,
+    silences: u8,
+}
+
+impl Marks {
+    fn add(self, answered: bool) -> Self {
+        Self { asked: self.asked + 1, silences: self.silences + u8::from(!answered) }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -244,10 +364,14 @@ pub enum Beat {
     Fine,
     /// It answers again, after some silences.
     Back,
+    /// The same, but only since the Wi-Fi does not rest.
+    BackAwake,
     /// It never answered.
     Unknown,
     /// That many silences in a row.
     Silent(u8),
+    /// The exam: this router does not bear a Wi-Fi that rests.
+    Restless,
     /// Too many: the network has to be joined again.
     JoinAgain,
     /// That changed nothing: only a restart is left.
@@ -257,28 +381,87 @@ pub enum Beat {
 impl Link {
     /// How long to wait before asking the router again.
     pub fn every(&self) -> Duration {
-        if self.silences > 0 { PING_AGAIN } else { PING_EVERY }
+        match self.exam {
+            Exam::Resting(_) | Exam::Awake(_) => PING_EXAM,
+            _ if self.silences > 0 => PING_AGAIN,
+            _ if self.unanswered >= DEAF => PING_SELDOM,
+            _ => PING_EVERY,
+        }
     }
 
-    /// The router was asked for a sign of life.
-    pub fn hear(&mut self, answered: bool) -> Beat {
-        if answered {
-            let back = self.silences > 0;
-            *self = Self { answers: true, silences: 0, attempts: 0 };
-            if back { Beat::Back } else { Beat::Fine }
-        } else if !self.answers {
-            Beat::Unknown
-        } else {
-            self.silences += 1;
-            if self.silences < SILENCES {
-                Beat::Silent(self.silences)
-            } else if self.attempts == ATTEMPTS {
-                Beat::Restart
-            } else {
-                self.silences = 0;
-                self.attempts += 1;
-                Beat::JoinAgain
+    /// About how many seconds the present silence lasts.
+    pub fn silent_for(&self) -> u64 {
+        PING_AGAIN.as_secs() * u64::from(self.silences) + 3 * u64::from(self.silences)
+    }
+
+    /// Whether the Wi-Fi must not rest for now.
+    pub fn needs_awake(&self) -> bool {
+        self.awake
+    }
+
+    /// Without an exam: what the router bears is known.
+    pub fn trust(&mut self) {
+        if self.exam == Exam::ToDo {
+            self.exam = Exam::Done;
+        }
+    }
+
+    /// The router was asked for a sign of life, with the Wi-Fi at rest or not.
+    pub fn hear(&mut self, answered: bool, resting: bool) -> Beat {
+        self.answers |= answered;
+        if !self.answers {
+            self.unanswered = self.unanswered.saturating_add(1);
+            return Beat::Unknown;
+        }
+        match self.exam {
+            Exam::ToDo if answered && resting => self.exam = Exam::Resting(Marks::default()),
+            // A page was opened: another time.
+            Exam::Resting(_) if !resting => self.exam = Exam::ToDo,
+            Exam::Resting(marks) if resting => {
+                let marks = marks.add(answered);
+                if marks.silences == TOO_MANY {
+                    self.exam = Exam::Awake(Marks::default());
+                    self.awake = true;
+                    return Beat::Silent(marks.silences);
+                }
+                self.exam = if marks.asked == QUESTIONS { Exam::Done } else { Exam::Resting(marks) };
             }
+            Exam::Awake(marks) if !resting => {
+                let marks = marks.add(answered);
+                if marks.silences > FEW {
+                    // The rest changes nothing.
+                    (self.exam, self.awake) = (Exam::Done, false);
+                } else if marks.asked == QUESTIONS {
+                    *self = Self { answers: true, exam: Exam::Done, ..Self::default() };
+                    return Beat::Restless;
+                } else {
+                    self.exam = Exam::Awake(marks);
+                    return if answered { Beat::Fine } else { Beat::Silent(marks.silences) };
+                }
+            }
+            _ => {}
+        }
+        if answered {
+            let (silent, awake) = (self.silences > 0, self.awake);
+            *self = Self { answers: true, exam: self.exam, ..Self::default() };
+            return match (silent, awake) {
+                (true, true) => Beat::BackAwake,
+                (true, false) => Beat::Back,
+                _ => Beat::Fine,
+            };
+        }
+        self.silences = self.silences.saturating_add(1);
+        if self.silences < SILENCES {
+            // Leaves the rest first: it is the quickest remedy.
+            self.awake |= resting && self.silences >= RESTLESS;
+            Beat::Silent(self.silences)
+        } else if self.attempts == ATTEMPTS {
+            Beat::Restart
+        } else {
+            self.silences = 0;
+            self.awake = false;
+            self.attempts += 1;
+            Beat::JoinAgain
         }
     }
 }
@@ -342,8 +525,30 @@ mod tests {
         assert_eq!(lost(0), Step::JoinAgain);
         assert_eq!(lost(119), Step::JoinAgain);
         assert_eq!(lost(120), Step::MakeOwn);
+        // The others of the user do not wait that long.
+        let lost = |after| step(&Sight { connected: false, others: true, lost: seconds(after), ..at_home() });
+        assert_eq!(lost(29), Step::JoinAgain);
+        assert_eq!(lost(30), Step::JoinOther);
+        assert_eq!(lost(120), Step::MakeOwn);
         // Even while someone uses the pages: they are out of reach anyway.
         assert_eq!(step(&Sight { connected: false, quiet: seconds(0), ..at_home() }), Step::JoinAgain);
+    }
+
+    #[test]
+    fn a_lost_network_is_joined_at_once_then_less_and_less_often() {
+        assert!(joins_again(0, seconds(0), false));
+        // While the Wi-Fi is busy with it, it is left alone.
+        assert!(!joins_again(1, seconds(14), false));
+        assert!(joins_again(1, seconds(15), false));
+        for (tries, wait) in [(1, 2), (2, 5), (3, 10), (4, 15), (9, 15)] {
+            assert!(!joins_again(tries, seconds(wait - 1), true), "{tries}");
+            assert!(joins_again(tries, seconds(wait), true), "{tries}");
+        }
+
+        let config = config(&["home", "work", "far"]);
+        let around = [seen("café", -40, false), seen("work", -60, true)];
+        assert_eq!(names(&instead(&config, &around, "home")), ["work", "home"]);
+        assert_eq!(names(&instead(&config, &[], "work")), ["work"]);
     }
 
     #[test]
@@ -409,16 +614,46 @@ mod tests {
         assert!(!looks_for_known(false, seconds(3600), seconds(3600)));
 
         let config = config(&["home", "work"]);
-        let around = [seen("café", -40, false), seen("work", -70, true)];
-        let back = |failed: &[&str], running| {
-            let failed: Vec<String> = failed.iter().map(ToString::to_string).collect();
-            to_go_back_to(&config, &around, &failed, seconds(running)).map(|known| known.name.as_str())
+        let around = [seen("café", -40, false), seen("work", -90, true)];
+        let back = |failed: Option<(u64, bool)>, running| {
+            let mut failures = Vec::new();
+            if let Some((at, away)) = failed {
+                Failure::note(&mut failures, "work", seconds(at), away);
+            }
+            to_go_back_to(&config, &around, &failures, seconds(running), "café")
+                .map(|known| known.name.as_str())
         };
-        assert_eq!(back(&[], 100), Some("work"));
-        // It refused the device at this start: restarting for it would go round in circles.
-        assert_eq!(back(&["work"], 3600), None);
-        assert_eq!(back(&["work"], 3601), Some("work"));
-        assert_eq!(to_go_back_to(&config, &[seen("café", -40, false)], &[], seconds(100)), None);
+        assert_eq!(back(None, 100), Some("work"));
+        // It refused the device: leaving for it would go round in circles.
+        assert_eq!(back(Some((10, false)), 3610), None);
+        assert_eq!(back(Some((10, false)), 3611), Some("work"));
+        // It was only not there.
+        assert_eq!(back(Some((10, true)), 310), None);
+        assert_eq!(back(Some((10, true)), 311), Some("work"));
+        assert_eq!(to_go_back_to(&config, &around[..1], &[], seconds(100), "café"), None);
+    }
+
+    #[test]
+    fn on_its_second_network_it_goes_back_to_the_preferred_one() {
+        let second = |searched, searches| {
+            step(&Sight { second: true, searched: seconds(searched), searches, ..at_home() })
+        };
+        // The search stops the network for two seconds: less and less often.
+        assert_eq!(second(600, 0), Step::CheckLink);
+        assert_eq!(second(601, 0), Step::LookForPreferred);
+        assert_eq!(second(1200, 1), Step::CheckLink);
+        assert_eq!(second(1201, 1), Step::LookForPreferred);
+        assert_eq!(second(3601, 100), Step::LookForPreferred);
+
+        let config = config(&["home", "work", "far"]);
+        let back = |around: &[Network], current| {
+            to_go_back_to(&config, around, &[], seconds(700), current).map(|known| known.name.clone())
+        };
+        let around = [seen("far", -30, true), seen("home", -70, true)];
+        assert_eq!(back(&around, "work").as_deref(), Some("home"));
+        // Never for one that the user likes less, nor for one that hardly gets here.
+        assert_eq!(back(&around[..1], "work"), None);
+        assert_eq!(back(&[seen("home", -73, true)], "work"), None);
     }
 
     #[test]
@@ -530,39 +765,101 @@ mod tests {
         assert_eq!((found, asked), (Err("the Wi-Fi fails"), 1));
     }
 
+    /// A link that passed its exam, or never had one.
+    fn link() -> Link {
+        let mut link = Link::default();
+        link.trust();
+        link
+    }
+
     #[test]
     fn a_silent_router_is_joined_again_three_times_then_the_device_restarts() {
-        let mut link = Link::default();
-        // Some never answer: nothing is known.
-        assert_eq!(link.hear(false), Beat::Unknown);
-        assert_eq!(link.every(), seconds(60));
-        assert_eq!(link.hear(true), Beat::Fine);
+        let mut link = link();
+        // Some never answer: nothing is known, and they are soon left alone.
+        assert_eq!(link.hear(false, false), Beat::Unknown);
+        assert_eq!(link.every(), seconds(30));
+        assert_eq!(link.hear(false, false), Beat::Unknown);
+        assert_eq!(link.every(), seconds(30));
+        assert_eq!(link.hear(false, false), Beat::Unknown);
+        assert_eq!(link.every(), seconds(600));
+        assert_eq!(link.hear(true, false), Beat::Fine);
+        assert_eq!(link.every(), seconds(30));
         for attempt in 0..3 {
-            assert_eq!(link.hear(false), Beat::Silent(1), "attempt {attempt}");
-            // Asked sooner once it was silent.
-            assert_eq!(link.every(), seconds(10));
-            assert_eq!(link.hear(false), Beat::Silent(2));
-            assert_eq!(link.hear(false), Beat::JoinAgain);
-            assert_eq!(link.every(), seconds(60));
+            for silence in 1..4 {
+                assert_eq!(link.hear(false, false), Beat::Silent(silence), "attempt {attempt}");
+                // Asked sooner once it was silent.
+                assert_eq!(link.every(), seconds(2));
+            }
+            assert_eq!(link.hear(false, false), Beat::JoinAgain);
+            assert_eq!(link.every(), seconds(30));
         }
-        assert_eq!(link.hear(false), Beat::Silent(1));
-        assert_eq!(link.hear(false), Beat::Silent(2));
-        assert_eq!(link.hear(false), Beat::Restart);
-
+        for silence in 1..4 {
+            assert_eq!(link.hear(false, false), Beat::Silent(silence));
+        }
+        assert_eq!(link.hear(false, false), Beat::Restart);
         // An answer forgets everything.
+        assert_eq!(link.hear(true, false), Beat::Back);
+        assert_eq!(link.hear(true, false), Beat::Fine);
+        assert_eq!(link.hear(false, false), Beat::Silent(1));
+    }
+
+    #[test]
+    fn a_silence_first_ends_the_rest() {
+        let mut link = link();
+        link.hear(true, true);
+        assert_eq!(link.hear(false, true), Beat::Silent(1));
+        assert!(!link.needs_awake());
+        assert_eq!(link.hear(false, true), Beat::Silent(2));
+        assert!(link.needs_awake());
+        // That was it.
+        assert_eq!(link.hear(true, false), Beat::BackAwake);
+        assert!(!link.needs_awake());
+        // Or not.
+        for silence in 1..4 {
+            assert_eq!(link.hear(false, silence < 3), Beat::Silent(silence));
+        }
+        assert_eq!(link.hear(false, false), Beat::JoinAgain);
+        assert!(!link.needs_awake());
+    }
+
+    /// Goes through an exam with these numbers of silences, at rest then awake.
+    fn examine(resting: usize, awake: usize) -> (Link, Vec<Beat>) {
         let mut link = Link::default();
-        link.hear(true);
-        for _ in 0..3 {
-            link.hear(false);
+        assert_eq!(link.hear(true, false), Beat::Fine);
+        assert_eq!(link.hear(true, true), Beat::Fine);
+        let (mut lost, mut beats) = ([resting, awake], Vec::new());
+        while link.every() == PING_EXAM {
+            let rests = !link.needs_awake();
+            let left = &mut lost[usize::from(!rests)];
+            // Every other one, until there are enough.
+            let answered = *left == 0 || beats.len() % 2 == 0;
+            *left -= usize::from(!answered);
+            beats.push(link.hear(answered, rests));
         }
-        assert_eq!(link.hear(false), Beat::Silent(1));
-        assert_eq!(link.hear(true), Beat::Back);
-        assert_eq!(link.hear(true), Beat::Fine);
-        for _ in 0..3 {
-            assert_eq!(link.hear(false), Beat::Silent(1));
-            assert_eq!(link.hear(false), Beat::Silent(2));
-            assert_eq!(link.hear(false), Beat::JoinAgain);
+        (link, beats)
+    }
+
+    #[test]
+    fn soon_after_joining_the_router_shows_whether_it_bears_the_rest() {
+        for (resting, awake, restless) in
+            [(0, 0, false), (2, 0, false), (3, 0, true), (3, 1, true), (3, 2, false), (5, 5, false)]
+        {
+            let (link, beats) = examine(resting, awake);
+            assert_eq!(beats.contains(&Beat::Restless), restless, "{resting} {awake}");
+            assert!(!link.needs_awake());
+            // Only once.
+            assert_eq!(link.exam, Exam::Done);
         }
+        // Never for a router that never answers, nor while a page keeps the Wi-Fi awake.
+        let mut link = Link::default();
+        assert_eq!(link.hear(false, true), Beat::Unknown);
+        assert_eq!(link.exam, Exam::ToDo);
+        link.hear(true, false);
+        assert_eq!(link.every(), PING_EVERY);
+        link.hear(true, true);
+        assert_eq!(link.every(), PING_EXAM);
+        link.hear(true, false);
+        assert_eq!((link.every(), link.exam), (PING_EVERY, Exam::ToDo));
     }
 
     #[test]
