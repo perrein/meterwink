@@ -1,6 +1,6 @@
 // The texts of this page only. The others are in ../src/languages, which the firmware has too.
 
-import { CODE, texts } from '../src/base/i18n';
+import { CODE, listed, texts } from '../src/base/i18n';
 
 const OWN = {
   fr: () => import('./languages/fr'),
@@ -9,4 +9,5 @@ const OWN = {
   it: () => import('./languages/it'),
 };
 
-if (CODE !== 'en') Object.assign(texts, (await OWN[CODE]()).default);
+// After those of the pages, as `languages.js` counts them: without these, all stays in English.
+if (CODE !== 'en' && texts.length) texts.push(...listed(await OWN[CODE]()));

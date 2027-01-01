@@ -164,6 +164,19 @@ pub enum Event {
     },
 }
 
+impl Event {
+    /// For the log, where the pages look for these words.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Connected => "Connected",
+            Self::Disconnected => "Disconnected",
+            Self::Refused => "Refused",
+            Self::Unreachable => "Unreachable",
+            Self::Received { .. } => "Received",
+        }
+    }
+}
+
 /// What a message received asks for.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Command {

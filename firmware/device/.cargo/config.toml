@@ -13,6 +13,9 @@ rustflags = [
     # the C code; this does the same in the Rust code.
     "-C", "llvm-args=-mfix-esp32-psram-cache-issue",
     "-Z", "location-detail=none",
+    # `{:?}` writes nothing on this board, which has little room left: 12 KB less. What the log and the pages show is
+    # written with `{}`.
+    "-Z", "fmt-debug=none",
 ]
 
 [target.xtensa-esp32s3-espidf]

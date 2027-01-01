@@ -625,6 +625,7 @@ Writing the firmware erases the one on the board. To be able to put it back, sav
   record it with `tools/reference/generate.py`. `tools/reference/operations.py` makes a model that has the
   operations that those of the firmware do not have.
 - Every meter misread by a user becomes a case in `firmware/core/tests/meter.rs`.
+- What the log and the pages show is written with `{}`: on the ESP32-CAM, which has little room, `{:?}` writes nothing.
 
 ## Choices in the reading
 

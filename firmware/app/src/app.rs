@@ -306,7 +306,7 @@ impl<B: Board> App<B> {
         }
         while let Some((service, result)) = self.board.answer() {
             if let Err(e) = &result {
-                warn!("{service:?}: {e}");
+                warn!("{}: {e}", service.name());
             }
             match service {
                 Service::Influx => self.influx = result.into(),

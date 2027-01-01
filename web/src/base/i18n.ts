@@ -1,5 +1,4 @@
 import type { ValueConfig } from './api';
-import { short } from './short';
 
 /** Those of the pages, in their own words. */
 export const LANGUAGES = { en: 'English', fr: 'Français', de: 'Deutsch', es: 'Español', it: 'Italiano' };
@@ -38,8 +37,10 @@ export function keepLanguage(code: string) {
   if ((known(now) ? now : own) !== CODE) location.reload();
 }
 
-/** By English text, in `short`. In English if they cannot be loaded. */
-export const texts: Record<string, string> = CODE === 'en' ? {} : await TEXTS[CODE]().then(file => ({ ...file.default }), () => ({}));
+/** `languages.js` makes lists of them, and writes the place of each text in the code. */
+export const listed = (file: { default: object }) => file.default as string[];
+/** In English if they cannot be loaded. */
+export const texts: string[] = CODE === 'en' ? [] : await TEXTS[CODE]().then(file => [...listed(file)], () => []);
 /** Decimal separator. */
 export const POINT = (1.5).toLocaleString(LANGUAGE)[1]!;
 
@@ -49,8 +50,8 @@ const SHOWN = new WeakMap<TemplateStringsArray, string>();
 export function t(parts: TemplateStringsArray, ...values: unknown[]): string {
   let text = SHOWN.get(parts);
   if (text === undefined) {
-    const key = parts.reduce((text, part, i) => `${text}{${i - 1}}${part}`);
-    SHOWN.set(parts, text = texts[short(key)] ?? key);
+    const [, place, english] = /^(?:(\d+)\|)?(.*)$/s.exec(parts.reduce((text, part, i) => `${text}{${i - 1}}${part}`))!;
+    SHOWN.set(parts, text = texts[Number(place)] ?? english!);
   }
   return text.replace(/\{(\d)\}/g, (_, i) => String(values[i]));
 }

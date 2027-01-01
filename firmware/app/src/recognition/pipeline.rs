@@ -1,7 +1,7 @@
 //! From a JPEG photo to the positions of the digits and needles.
 
+use std::fmt::{self, Display, Formatter};
 use std::slice::from_ref;
-
 use std::time::Instant;
 
 use meter_core::{Kind, Position, Vote, unanimous, vote};
@@ -19,6 +19,13 @@ pub enum Error {
     /// The meter is not where it was in the reference photo.
     Alignment(String),
     Model(String),
+}
+
+impl Display for Error {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        let (Self::Photo(detail) | Self::Alignment(detail) | Self::Model(detail)) = self;
+        f.write_str(detail)
+    }
 }
 
 /// What was seen in a photo.
@@ -283,7 +290,7 @@ fn show_all(
 /// Whether a file can be the reference photo.
 pub(crate) fn check_photo(photo: &[u8]) -> Result<(), String> {
     let checked = decode(photo).and_then(|photo| image(&photo).map(drop));
-    checked.map_err(|e| format!("{e:?}"))
+    checked.map_err(|e| e.to_string())
 }
 
 /// A photo lies or stands.

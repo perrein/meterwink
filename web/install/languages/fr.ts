@@ -4,9 +4,7 @@ const french = {
   'On an ESP32 board with a camera, with a USB cable and this page. Nothing to download.':
     'Sur une carte ESP32 avec caméra, avec un câble USB et cette page. Rien à télécharger.',
   'Three steps': 'Trois étapes',
-  'Install': 'Installer',
   'The board gets its firmware in about a minute.': 'La carte reçoit son programme en une minute environ.',
-  'Wi-Fi': 'Wi-Fi',
   'You choose your network here, still through the cable.': 'Tu choisis ton réseau ici, toujours par le câble.',
   'Set up': 'Régler',
   'The page of the device then opens, to frame your meter.': 'La page de l’appareil s’ouvre ensuite, pour cadrer ton compteur.',
@@ -29,9 +27,7 @@ const french = {
   'The board did not answer': 'La carte n’a pas répondu',
   'Close the other programs that use it. Then hold its BOOT button, and try again.':
     'Ferme les autres programmes qui l’utilisent. Puis garde son bouton BOOT appuyé, et réessaie.',
-  'Try again': 'Réessayer',
   'Your board': 'Ta carte',
-  '{0} MB': '{0}\u00a0Mo',
   'On it now': 'Programme actuel',
   'something else': 'autre chose',
   'This board cannot run it': 'Cette carte ne convient pas',

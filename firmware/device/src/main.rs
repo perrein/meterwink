@@ -132,7 +132,7 @@ fn run() -> Result<Infallible, Box<dyn Error>> {
     mark::keep();
     // Before all that can take long or hang.
     let _guard = Guard::start().inspect_err(|e| warn!("guard: {e}")).ok();
-    info!("version {}, started after: {:?}", meter_app::VERSION, ResetReason::get());
+    info!("version {}, started after: {}", meter_app::VERSION, crash::name(ResetReason::get()));
 
     let crash = crash::start();
     let chip = Peripherals::take()?;
@@ -507,7 +507,7 @@ impl Board for Device {
             self.mqtt.subscribe(&self.topics);
         }
         if !matches!(event, Event::Received { .. }) {
-            info!("mqtt: {event:?}");
+            info!("mqtt: {}", event.name());
         }
         Some(event)
     }
@@ -603,7 +603,7 @@ fn next_thread(name: &'static CStr, core: Option<Core>, stack: Stack) {
         settings.stack_alloc_caps = MallocCap::Spiram | MallocCap::Cap8bit;
     }
     if let Err(e) = settings.set() {
-        warn!("thread {name:?}: {e}");
+        warn!("thread {}: {e}", name.to_string_lossy());
     }
 }
 

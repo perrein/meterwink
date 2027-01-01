@@ -71,6 +71,28 @@ pub fn is_weak() -> bool {
     matches!(ResetReason::get(), ResetReason::Brownout)
 }
 
+/// For the log, and for the pages, which explain the word "Brownout".
+pub fn name(reason: ResetReason) -> &'static str {
+    match reason {
+        ResetReason::Software => "Software",
+        ResetReason::ExternalPin => "ExternalPin",
+        ResetReason::Watchdog => "Watchdog",
+        ResetReason::Sdio => "Sdio",
+        ResetReason::Panic => "Panic",
+        ResetReason::InterruptWatchdog => "InterruptWatchdog",
+        ResetReason::PowerOn => "PowerOn",
+        ResetReason::Brownout => "Brownout",
+        ResetReason::TaskWatchdog => "TaskWatchdog",
+        ResetReason::DeepSleep => "DeepSleep",
+        ResetReason::USBPeripheral => "USBPeripheral",
+        ResetReason::JTAG => "JTAG",
+        ResetReason::EfuseError => "EfuseError",
+        ResetReason::PowerGlitch => "PowerGlitch",
+        ResetReason::CPULockup => "CPULockup",
+        _ => "Unknown",
+    }
+}
+
 /// Returns why the device restarted, if it was a crash. Keeps the message of the next one.
 pub fn start() -> Option<Crash> {
     // SAFETY: nothing else uses it yet. Any content is a valid `Message`.
@@ -99,7 +121,7 @@ pub fn start() -> Option<Crash> {
     let text = kept.text.get(..kept.length as usize).filter(|_| crashed && kept.mark == MARK);
     let reason = match text {
         Some(text) => String::from_utf8_lossy(text).replace('\n', " "),
-        None if crashed => format!("{reason:?}"),
+        None if crashed => name(reason).into(),
         None => "an earlier crash".into(),
     };
     warn!("the device crashed: {reason}");

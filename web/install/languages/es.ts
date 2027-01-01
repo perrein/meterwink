@@ -6,9 +6,7 @@ const spanish: Texts = {
   'On an ESP32 board with a camera, with a USB cable and this page. Nothing to download.':
     'En una placa ESP32 con cámara, con un cable USB y esta página. No hay que descargar nada.',
   'Three steps': 'Tres pasos',
-  'Install': 'Instalar',
   'The board gets its firmware in about a minute.': 'La placa recibe su programa en un minuto, más o menos.',
-  'Wi-Fi': 'Wi-Fi',
   'You choose your network here, still through the cable.': 'Eliges tu red aquí, con el cable aún conectado.',
   'Set up': 'Configurar',
   'The page of the device then opens, to frame your meter.': 'Después se abre la página del dispositivo, para encuadrar tu contador.',
@@ -31,9 +29,7 @@ const spanish: Texts = {
   'The board did not answer': 'La placa no ha respondido',
   'Close the other programs that use it. Then hold its BOOT button, and try again.':
     'Cierra los otros programas que la usan. Luego mantén pulsado su botón BOOT y vuelve a intentarlo.',
-  'Try again': 'Reintentar',
   'Your board': 'Tu placa',
-  '{0} MB': '{0}\u00a0MB',
   'On it now': 'Programa actual',
   'something else': 'otra cosa',
   'This board cannot run it': 'Esta placa no sirve',

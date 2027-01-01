@@ -101,6 +101,15 @@ pub enum Service {
     Webhook,
 }
 
+impl Service {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Influx => "Influx",
+            Self::Webhook => "Webhook",
+        }
+    }
+}
+
 /// An HTTP request, sent in the background.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Request {

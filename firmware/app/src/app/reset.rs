@@ -15,7 +15,13 @@ impl<B: Board> App<B> {
             Reset::Everything => self.erase(false),
         };
         match result {
-            Ok(()) => info!("{asked:?} reset at the device"),
+            Ok(()) => {
+                let what = match asked {
+                    Reset::Access => "Access",
+                    Reset::Everything => "Everything",
+                };
+                info!("{what} reset at the device");
+            }
             Err(e) => warn!("reset: {e}"),
         }
     }

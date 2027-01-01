@@ -6,9 +6,7 @@ const italian: Texts = {
   'On an ESP32 board with a camera, with a USB cable and this page. Nothing to download.':
     'Su una scheda ESP32 con fotocamera, con un cavo USB e questa pagina. Niente da scaricare.',
   'Three steps': 'Tre passaggi',
-  'Install': 'Installa',
   'The board gets its firmware in about a minute.': 'La scheda riceve il suo firmware in circa un minuto.',
-  'Wi-Fi': 'Wi-Fi',
   'You choose your network here, still through the cable.': 'Scegli la tua rete qui, sempre tramite il cavo.',
   'Set up': 'Configura',
   'The page of the device then opens, to frame your meter.': 'Poi si apre la pagina del dispositivo, per inquadrare il contatore.',
@@ -30,9 +28,7 @@ const italian: Texts = {
   'The board did not answer': 'La scheda non ha risposto',
   'Close the other programs that use it. Then hold its BOOT button, and try again.':
     'Chiudi gli altri programmi che la usano. Poi tieni premuto il suo pulsante BOOT e riprova.',
-  'Try again': 'Riprova',
   'Your board': 'La tua scheda',
-  '{0} MB': '{0}\u00a0MB',
   'On it now': 'Ora contiene',
   'something else': 'altro',
   'This board cannot run it': 'Questa scheda non è adatta',

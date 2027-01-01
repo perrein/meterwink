@@ -64,7 +64,7 @@ const DOUBTFUL: [Status; 4] =
     [Status::Unreadable, Status::Decreased, Status::DecreasedTooFast, Status::IncreasedTooFast];
 
 /// For the log.
-fn describe(Report { digits, needles, offsets: [first, second], light, .. }: &Report) -> String {
+fn describe(Report { digits, needles, offsets: [(x1, y1), (x2, y2)], light, .. }: &Report) -> String {
     let list = |places: &[Option<u8>]| {
         let place = |tenths: &Option<u8>| match tenths {
             Some(tenths) => format!("{}.{}", tenths / 10, tenths % 10),
@@ -74,7 +74,7 @@ fn describe(Report { digits, needles, offsets: [first, second], light, .. }: &Re
     };
     let (digits, needles) = (list(digits), list(needles));
     format!(
-        "digits {digits}, needles {needles}, markers moved by {first:?} and {second:?}, light x{light:.2}"
+        "digits {digits}, needles {needles}, markers moved by ({x1}, {y1}) and ({x2}, {y2}), light x{light:.2}"
     )
 }
 
@@ -203,7 +203,7 @@ impl<B: Board> App<B> {
                 .iter()
                 .find(|last| DOUBTFUL.iter().any(|status| status.name() == last.status) || first(last));
             let reason = match (&failure, doubtful) {
-                (Some(e), _) => format!("{e:?}"),
+                (Some(e), _) => e.to_string(),
                 (None, Some(last)) => format!("{} {} {}", last.id, last.status, last.raw),
                 (None, None) => break,
             };

@@ -6,9 +6,7 @@ const german: Texts = {
   'On an ESP32 board with a camera, with a USB cable and this page. Nothing to download.':
     'Auf einem ESP32-Board mit Kamera, mit einem USB-Kabel und dieser Seite. Du musst nichts herunterladen.',
   'Three steps': 'Drei Schritte',
-  'Install': 'Installieren',
   'The board gets its firmware in about a minute.': 'Das Board bekommt sein Programm in etwa einer Minute.',
-  'Wi-Fi': 'WLAN',
   'You choose your network here, still through the cable.': 'Du wählst hier dein Netzwerk, weiter über das Kabel.',
   'Set up': 'Einrichten',
   'The page of the device then opens, to frame your meter.': 'Dann öffnet sich die Seite des Geräts, und du rahmst deinen Zähler ein.',
@@ -32,9 +30,7 @@ const german: Texts = {
   'The board did not answer': 'Das Board hat nicht geantwortet',
   'Close the other programs that use it. Then hold its BOOT button, and try again.':
     'Schließ die anderen Programme, die es benutzen. Halte dann seine BOOT-Taste gedrückt und versuch es noch einmal.',
-  'Try again': 'Noch einmal',
   'Your board': 'Dein Board',
-  '{0} MB': '{0}\u00a0MB',
   'On it now': 'Aktuell installiert',
   'something else': 'etwas anderes',
   'This board cannot run it': 'Dieses Board ist nicht geeignet',
