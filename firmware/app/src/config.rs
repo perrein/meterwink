@@ -616,7 +616,13 @@ impl Config {
     /// Leaves the models that the device does not have, as after a change of firmware. `known`: those for
     /// the digits, and for the needles.
     pub(crate) fn repair_models(&mut self, [digits, needles]: &[Vec<String>; 2]) {
-        // They were chosen to vote together: when one is missing, all those of the firmware replace them.
+        // An older version of ours becomes the one of this firmware. The models chosen beside it stay.
+        for name in [&mut self.digit_model, &mut self.second_digit_model, &mut self.third_digit_model] {
+            if let Some(newer) = models::newer(name).filter(|_| !digits.contains(name)) {
+                *name = newer.into();
+            }
+        }
+        // They were chosen to vote together: when another one is missing, all those of the firmware replace them.
         if self.digit_model.is_empty() || self.digit_models().any(|name| !digits.contains(name)) {
             [self.digit_model, self.second_digit_model, self.third_digit_model] =
                 models::VOTING_DIGITS.map(String::from);
@@ -657,6 +663,37 @@ mod tests {
         assert_eq!((config.values[0].digits.len(), config.mqtt.topic.as_str()), (1, "home"));
         assert_eq!(Config::recover(b"nonsense"), Config::default());
         assert_eq!(Config::recover(&serde_json::to_vec(&config).unwrap()), config);
+    }
+
+    #[test]
+    fn models_of_another_version() {
+        let known = |added: &[&str]| {
+            let digits = models::VOTING_DIGITS[..2].iter().chain(added).map(ToString::to_string).collect();
+            [digits, vec![models::DEFAULT_NEEDLES.to_string()]]
+        };
+        let repaired = |names: [&str; 3], added: &[&str]| {
+            let [digit_model, second_digit_model, third_digit_model] = names.map(String::from);
+            let mut config =
+                Config { digit_model, second_digit_model, third_digit_model, ..Config::default() };
+            config.repair_models(&known(added));
+            [config.digit_model, config.second_digit_model, config.third_digit_model]
+        };
+        let [small, large, _] = models::VOTING_DIGITS;
+        // Nothing was changed: the default ones of this version.
+        assert_eq!(repaired(["dig-wink_v1_2", large, ""], &[]), models::VOTING_DIGITS);
+        // What was chosen beside ours, or alone, stays.
+        assert_eq!(repaired(["dig-wink_v1_2", "dig-other", ""], &["dig-other"]), [small, "dig-other", ""]);
+        assert_eq!(
+            repaired(["dig-other", "dig-wink_v1_1", large], &["dig-other"]),
+            ["dig-other", small, large]
+        );
+        assert_eq!(repaired(["dig-wink_v1_2", "", ""], &[]), [small, "", ""]);
+        assert_eq!(repaired(["dig-other", large, ""], &["dig-other"]), ["dig-other", large, ""]);
+        // Never the same twice, and a file of the user is not ours to replace.
+        assert_eq!(repaired(["dig-wink_v1_2", small, ""], &[]), [small, "", ""]);
+        assert_eq!(repaired(["dig-wink_v1_2", large, ""], &["dig-wink_v1_2"]), ["dig-wink_v1_2", large, ""]);
+        // Another one is missing.
+        assert_eq!(repaired(["dig-gone", "dig-wink_v1_2", ""], &[]), models::VOTING_DIGITS);
     }
 
     #[test]

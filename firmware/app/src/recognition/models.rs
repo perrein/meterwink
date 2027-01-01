@@ -31,6 +31,11 @@ pub const VOTING_DIGITS: [&str; 3] = [WINK, MINI, ""];
 /// Our own too.
 pub const DEFAULT_NEEDLES: &str = "ana-wink_v1_0";
 
+/// The one that takes the place of an older version of ours.
+pub fn newer(name: &str) -> Option<&'static str> {
+    name.starts_with("dig-wink_v").then_some(WINK)
+}
+
 /// All those of the firmware, the default ones first.
 const INCLUDED: &[(&str, &[u8])] = &[
     included!(WINK, "dig-wink_v1_4"),
