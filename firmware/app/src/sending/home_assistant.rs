@@ -63,7 +63,7 @@ pub(crate) fn discovery(config: &Config, state: &State, gone: Option<&Gone>) -> 
             "sw_version": VERSION,
             "configuration_url": format!("http://{}", state.address),
         },
-        "origin": { "name": "Meter reader", "sw_version": VERSION },
+        "origin": { "name": "MeterWink", "sw_version": VERSION },
         // Those of the device are the same for all values.
         "state_topic": config.values.first().map(|value| mqtt.of(&value.id, "state")),
         "availability_topic": mqtt.at("status"),

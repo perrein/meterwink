@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use log::{debug, info};
+use log::{debug, info, warn};
 use meter_core::{Meter, Previous, Status, Unreadable};
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -121,17 +121,17 @@ impl<B: Board> App<B> {
             let reading = Reading { time: *time, status, value: value.clone(), change: *change };
             hour |= self.history.add(id, reading);
         }
-        if hour {
-            // Failing to store it only loses the history of before a restart.
-            let _ = self.board.store(HISTORY, &self.history.stored());
+        if hour && let Err(e) = self.board.store(HISTORY, &self.history.stored()) {
+            // A restart would lose it.
+            warn!("history: {e}");
         }
         if self.link == Link::Connected {
             self.publish_readings();
         }
+        self.send_to_influx();
+        self.send_to_webhook();
         // Made-up values stay here.
         if self.demo.is_none() {
-            self.send_to_influx();
-            self.send_to_webhook();
             self.keep();
         }
         self.steps.push(clock.step("send"));

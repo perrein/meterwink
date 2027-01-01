@@ -135,6 +135,16 @@ fn decimal_shift() {
 }
 
 #[test]
+fn a_blind_photo_does_not_round_the_value() {
+    // The tenths of the last digit make one more decimal, which a photo without any digit does not tell.
+    let settings = Settings { extended_resolution: true, decimal_shift: -1, ..settings() };
+    for (previous, shown) in [(1114.56, "1114.56"), (1114.5, "1114.5"), (1114.0, "1114.0")] {
+        let reading = read_after(settings.clone(), previous, &[Position::Unreadable; 5], &[]);
+        assert_eq!((reading.status, reading.text().as_deref()), (Status::Unreadable, Some(shown)));
+    }
+}
+
+#[test]
 fn decreasing_value() {
     let (digits, needles) = (tenths(&[1.2, 6.7]), tenths(&[9.5, 8.4]));
     let extended = Settings { extended_resolution: true, ..settings() };

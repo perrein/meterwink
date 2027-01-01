@@ -113,6 +113,8 @@ impl Read for WifiForm {
 
 /// Any earlier time is wrong: the firmware did not exist.
 const FIRST_TIME: i64 = 1_750_000_000;
+/// In 2100. The history would wait for a time that is too far.
+const LAST_TIME: i64 = 4_102_444_800;
 
 struct Time {
     time: i64,
@@ -183,7 +185,10 @@ impl<B: Board> App<B> {
             }),
 
             // With the camera settings received, to try them before storing them.
-            ("POST", "/api/photo") => with(body, |camera: Camera| Response::photo(self.photo(&camera))),
+            ("POST", "/api/photo") => with(body, |camera: Camera| match camera.check() {
+                Ok(()) => Response::photo(self.photo(&camera)),
+                Err(e) => Response::error(400, "invalid", &e),
+            }),
             ("GET", "/api/reference.jpg") => Response::stored(self.reference()),
             ("POST", "/api/reference") => Response::photo(self.take_reference()),
             // This and `PUT /api/history` restore a backup.
@@ -336,8 +341,8 @@ impl<B: Board> App<B> {
             }),
             // Those who come with a phone give the time when no server does.
             ("PUT", "/api/time") => with(body, |Time { time }| {
-                if time < FIRST_TIME {
-                    return Response::error(400, "invalid", "time: in the past");
+                if !(FIRST_TIME..LAST_TIME).contains(&time) {
+                    return Response::error(400, "invalid", "time: in the past, or too far");
                 }
                 if self.board.time().is_some() && self.board.state().network.is_some() {
                     return Response::error(409, "invalid", "the clock is set already");

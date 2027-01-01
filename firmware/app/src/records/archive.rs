@@ -5,6 +5,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use log::warn;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -84,8 +85,8 @@ pub(crate) fn save(
     let (day, clock) = (&now[..10], now[11..19].replace(':', ""));
     let folder = at(card, &[day]);
     if !folder.exists() {
-        // Once a day is enough.
-        clean(card, config, time).map_err(text)?;
+        // Once a day is enough. What cannot be removed must not keep the new readings out.
+        clean(card, config, time);
         fs::create_dir_all(&folder).map_err(text)?;
     }
     if config.readings {
@@ -114,22 +115,22 @@ fn append(file: &Path, content: &[u8]) -> io::Result<()> {
 }
 
 /// Removes what is too old.
-fn clean(card: &Path, config: &ArchiveConfig, time: i64) -> io::Result<()> {
+fn clean(card: &Path, config: &ArchiveConfig, time: i64) {
     // The names of the days are in the order of time.
     let limit = |days: u16| (days > 0).then(|| iso(time - i64::from(days) * 86_400)[..10].to_owned());
     let (photos, readings) = (limit(config.photo_days), limit(config.reading_days));
     let old = |day: &String, limit: &Option<String>| limit.as_ref().is_some_and(|limit| day < limit);
+    let tell = |result: io::Result<()>| result.unwrap_or_else(|e| warn!("memory card: {e}"));
     for day in days(card) {
         for name in names(&at(card, &[&day])) {
             if old(&day, if name == READINGS { &readings } else { &photos }) {
-                fs::remove_file(at(card, &[&day, &name]))?;
+                tell(fs::remove_file(at(card, &[&day, &name])));
             }
         }
         if old(&day, &photos) && names(&at(card, &[&day])).is_empty() {
-            fs::remove_dir(at(card, &[&day]))?;
+            tell(fs::remove_dir(at(card, &[&day])));
         }
     }
-    Ok(())
 }
 
 fn names(folder: &Path) -> Vec<String> {
@@ -230,7 +231,13 @@ mod tests {
         // The photos leave first, then the readings with their day.
         save(&card, &config, &[last(start + 3 * 86_400, "valid")], b"three").unwrap();
         assert_eq!(list(&card, "/2027-01-01"), r#"{"files":["readings.csv"]}"#);
-        save(&card, &config, &[last(start + 5 * 86_400, "valid")], b"four").unwrap();
+        // Something that cannot be removed like a photo does not stop the rest.
+        fs::create_dir(at(&card, &["2027-01-01", "mine"])).unwrap();
+        save(&card, &config, &[last(start + 4 * 86_400, "valid")], b"four").unwrap();
+        assert_eq!(list(&card, ""), r#"{"days":["2027-01-01","2027-01-04","2027-01-05"]}"#);
+        fs::remove_dir(at(&card, &["2027-01-01", "mine"])).unwrap();
+        fs::remove_dir_all(at(&card, &["2027-01-05"])).unwrap();
+        save(&card, &config, &[last(start + 5 * 86_400, "valid")], b"five").unwrap();
         assert_eq!(list(&card, ""), r#"{"days":["2027-01-04","2027-01-06"]}"#);
         fs::remove_dir_all(&card).unwrap();
     }

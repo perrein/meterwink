@@ -5,6 +5,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::{Duration, Instant};
 
 use esp_idf_svc::ota::{EspOta, SlotState};
 use esp_idf_svc::sys::{EspError, OTA_WITH_SEQUENTIAL_WRITES};
@@ -137,10 +138,17 @@ fn fetch(url: &str) -> Result<Vec<u8>, String> {
     }
 }
 
+/// No reading starts meanwhile: a network this slow must wait for a better day.
+const LONGEST: Duration = Duration::from_secs(900);
+
 fn fetch_firmware(url: &str, signature: &[u8], news: &Sender<Fetched>) -> Result<(), String> {
     let (mut answer, length) = http::get(url)?;
     let (mut done, mut told) = (0, 0);
+    let start = Instant::now();
     install(length, Some(signature), |part| {
+        if start.elapsed() > LONGEST {
+            return Err("the network is too slow".into());
+        }
         let count = answer.read(part).map_err(|e| e.to_string())?;
         done += count;
         let percent = (done * 100 / length) as u8;

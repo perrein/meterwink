@@ -21,7 +21,9 @@ impl Storage {
     pub fn open() -> Result<Self, EspError> {
         // SAFETY: only this function uses the partition, and it is called once.
         let partition = || unsafe { Littlefs::new_partition(PARTITION) };
-        let mounted = MountedLittlefs::mount(partition()?, FOLDER).or_else(|e| {
+        let mount = || MountedLittlefs::mount(partition()?, FOLDER);
+        // All is lost when it is formatted: a failure that a second look does not find again is no reason for it.
+        let mounted = mount().or_else(|_| mount()).or_else(|e| {
             warn!("storage: {e}, formatting it. This is normal on a new device.");
             let mut partition = partition()?;
             partition.format()?;

@@ -91,7 +91,8 @@ function setState(latest: State) {
   if (latest.reading) step.value ??= 'read';
   else if (!over) step.value = null;
   if (!latest.device.network && !(Math.abs((latest.time ?? 0) - now.value / 1000) < 60)) giveTime();
-  if (latest.live !== followed) follow(latest.live);
+  // Nor for a page that opened behind another one: it follows once it is seen.
+  if (latest.live !== followed && !document.hidden) follow(latest.live);
   // A locked device only says how it is.
   if (!latest.locked && (JSON.stringify(before) !== JSON.stringify(latest.last) || !photo.peek())) void loadReading(latest);
 }

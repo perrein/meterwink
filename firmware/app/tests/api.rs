@@ -496,10 +496,23 @@ fn several_networks_or_none() {
 }
 
 #[test]
+fn a_camera_setting_is_checked_before_it_is_tried() {
+    let mut bench = Bench::default();
+    let mut app = App::new(&mut bench);
+    for (wrong, value) in [("warm_up", 255), ("zoom", 9000), ("exposure", 100), ("lamp", 200)] {
+        assert_eq!(call(&mut app, "POST", "/api/photo", json!({wrong: value})).0, 400, "{wrong}");
+    }
+    assert_eq!(app.board_mut().taken, 0);
+    assert_eq!(app.handle("POST", "/api/photo", b"{}").status, 200);
+}
+
+#[test]
 fn a_phone_gives_the_time_without_a_network() {
     let mut bench = Bench { no_clock: true, ..Bench::default() };
     let mut app = App::new(&mut bench);
-    assert_eq!(call(&mut app, "PUT", "/api/time", json!({"time": 12})).0, 400);
+    for wrong in [12, 5_000_000_000_i64, i64::MAX] {
+        assert_eq!(call(&mut app, "PUT", "/api/time", json!({"time": wrong})).0, 400, "{wrong}");
+    }
     assert_eq!(call(&mut app, "PUT", "/api/time", json!({"time": 1_800_000_000})).0, 200);
     assert_eq!(app.board_mut().set_time, Some(1_800_000_000));
     // The time of a server is better.
@@ -603,6 +616,8 @@ fn sends_the_values() {
     assert!(sent(&mut app, Some(received("meter/read", "PRESS"))).contains_key("meter/state"));
     let messages = sent(&mut app, Some(received("meter/set_value", "1604")));
     assert!(messages["meter/state"].contains("decreased"));
+    // A server that retains it would give it again at each connection.
+    assert_eq!(messages["meter/set_value"], "");
     // Several at once are only worth one reading.
     let before = call(&mut app, "GET", "/api/history", json!(null)).1["values"][0]["readings"].clone();
     app.board_mut().events.extend([received("meter/read", ""), received("meter/read", "")]);
@@ -1374,7 +1389,28 @@ fn a_demonstration_gives_back_what_was_there() {
     assert!(!bench.files.keys().any(|name| name.contains("demo")));
 }
 
-/// It would stay in the history of Home Assistant.
+#[test]
+fn a_demonstration_that_could_not_end_can_end_again() {
+    let mut bench = Bench::default();
+    let mut app = App::new(&mut bench);
+    app.handle("POST", "/api/reference", b"");
+    call(&mut app, "PUT", "/api/config", sample_config());
+    call(&mut app, "POST", "/api/read", Value::Null);
+    let hours = |app: &mut App<&mut Bench>| {
+        call(app, "GET", "/api/history", Value::Null).1["values"][0]["hours"].clone()
+    };
+    let before = hours(&mut app);
+    assert_eq!(app.handle("PUT", "/api/demo", &[12, 0].repeat(168)).status, 200);
+    app.board_mut().full = true;
+    assert_eq!(call(&mut app, "DELETE", "/api/demo", Value::Null).0, 500);
+    drop(app);
+    bench.full = false;
+    let mut app = App::new(&mut bench);
+    assert_eq!(call(&mut app, "GET", "/api/state", Value::Null).1["demo"], true);
+    assert_eq!(call(&mut app, "DELETE", "/api/demo", Value::Null).0, 200);
+    assert_eq!(hours(&mut app), before);
+}
+
 #[test]
 fn a_demonstration_goes_on_without_the_meter() {
     let mut bench = Bench::default();
@@ -1390,6 +1426,7 @@ fn a_demonstration_goes_on_without_the_meter() {
     assert_eq!(last["value"], "15.668", "that of the photo of the pages");
 }
 
+/// It would stay in the history of Home Assistant.
 #[test]
 fn a_demonstration_is_only_sent_when_asked() {
     let mut bench = Bench::default();
@@ -1417,6 +1454,26 @@ fn a_demonstration_is_only_sent_when_asked() {
     assert_eq!(call(&mut app, "PUT", "/api/demo/sent", json!(false)).0, 200);
     call(&mut app, "POST", "/api/read", Value::Null);
     assert!(!sent(&mut app, None).contains_key("meter/state"));
+}
+
+#[test]
+fn a_demonstration_stays_out_of_the_other_services() {
+    let mut bench = Bench::default();
+    let mut app = App::new(&mut bench);
+    app.handle("POST", "/api/reference", b"");
+    let mut config = sample_config();
+    assert_eq!(call(&mut app, "PUT", "/api/config", config.clone()).0, 200);
+    app.handle("PUT", "/api/demo", &[12, 0].repeat(168));
+    call(&mut app, "POST", "/api/read", Value::Null);
+    // New settings send the last reading at once, but not this one.
+    config["influx"] = json!({"enabled": true, "server": "http://db", "database": "home"});
+    config["webhook"] = json!({"enabled": true, "url": "http://hook"});
+    assert_eq!(call(&mut app, "PUT", "/api/config", config).0, 200);
+    call(&mut app, "POST", "/api/read", Value::Null);
+    assert!(app.board_mut().requests.is_empty());
+    call(&mut app, "DELETE", "/api/demo", Value::Null);
+    call(&mut app, "POST", "/api/read", Value::Null);
+    assert_eq!(app.board_mut().requests.len(), 2);
 }
 
 const RELEASES: &str = "https://github.com/someone/meter/releases";

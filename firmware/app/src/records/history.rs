@@ -6,7 +6,6 @@ use std::collections::VecDeque;
 
 use meter_core::Status;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 
 use crate::checks::decimal;
 
@@ -58,9 +57,18 @@ impl History {
 
     /// What to store: the hours only, the readings are only of interest while the device runs.
     pub fn stored(&self) -> Vec<u8> {
-        let hours = |past: &Past| json!({ "id": past.id, "hours": past.hours });
-        let values: Vec<_> = self.values.iter().map(hours).collect();
-        json!({ "values": values }).to_string().into_bytes()
+        // Not with `json!`, which would first make thousands of small pieces in the memory inside the chip.
+        #[derive(Serialize)]
+        struct Hours<'a> {
+            id: &'a str,
+            hours: &'a VecDeque<(i64, f64)>,
+        }
+        #[derive(Serialize)]
+        struct Stored<'a> {
+            values: Vec<Hours<'a>>,
+        }
+        let values = self.values.iter().map(|Past { id, hours, .. }| Hours { id, hours }).collect();
+        serde_json::to_vec(&Stored { values }).unwrap_or_default()
     }
 
     /// Starts one if needed.

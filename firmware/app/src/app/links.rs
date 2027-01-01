@@ -34,6 +34,10 @@ impl<B: Board> App<B> {
 
     /// Sends the last reading to the database.
     pub(super) fn send_to_influx(&mut self) {
+        // Made-up values stay here.
+        if self.demo.is_some() {
+            return;
+        }
         let request = self.config.influx.request(&self.last);
         if let Some(Err(e)) = request.map(|request| self.board.request(request)) {
             self.influx = Err(e).into();
@@ -42,7 +46,7 @@ impl<B: Board> App<B> {
 
     /// Sends the last reading to the webhook.
     pub(super) fn send_to_webhook(&mut self) {
-        if self.last.is_empty() {
+        if self.last.is_empty() || self.demo.is_some() {
             return;
         }
         let json = mqtt::readings(&self.config, &self.last, &self.board.state());
@@ -163,7 +167,11 @@ impl<B: Board> App<B> {
                 match mqtt::command(&self.config.mqtt, &topic, &payload) {
                     Some(Command::Read) => return true,
                     // The reading shows whether the correction is right.
-                    Some(Command::SetValue { id, value }) => return self.set_previous(&id, value).is_some(),
+                    Some(Command::SetValue { id, value }) => {
+                        // A server that was told to retain it would give this old value again at each connection.
+                        self.publish(&[Message { topic, payload: String::new(), retain: true }]);
+                        return self.set_previous(&id, value).is_some();
+                    }
                     Some(Command::SetPin { name, level }) => drop(self.set_pin(&name, level)),
                     None => {}
                 }

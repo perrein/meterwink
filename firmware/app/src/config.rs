@@ -332,6 +332,24 @@ impl Default for Camera {
 }
 
 impl Camera {
+    pub(crate) fn check(&self) -> Result<(), String> {
+        require(self.lamp <= 100, "camera.lamp: from 0 to 100")?;
+        require((15..=100).contains(&self.warm_up), "camera.warm_up: from 15 to 100")?;
+        for (name, value) in [
+            ("exposure", self.exposure),
+            ("contrast", self.contrast),
+            ("saturation", self.saturation),
+            ("sharpness", self.sharpness),
+        ] {
+            require((-2..=2).contains(&value), &format!("camera.{name}: from -2 to 2"))?;
+        }
+        require(self.fixed_exposure <= 1200, "camera.fixed_exposure: from 0 to 1200")?;
+        require(self.fixed_gain <= 30, "camera.fixed_gain: from 0 to 30")?;
+        require((100..=400).contains(&self.zoom), "camera.zoom: from 100 to 400")?;
+        let inside = self.zoom_x <= 1000 && self.zoom_y <= 1000;
+        require(inside, "camera.zoom_x or zoom_y: from 0 to 1000")
+    }
+
     /// What to read of a sensor of this size, for the zoom.
     pub fn window(&self, width: u16, height: u16, most: u16) -> Rect {
         // A standing photo uses the whole height of the sensor, and less of its width: its pixels are smaller.
@@ -534,22 +552,7 @@ impl Config {
         require((1..=5).contains(&self.attempts), "attempts: from 1 to 5")?;
         let Night { from, to } = self.night;
         require(from < 24 && to < 24 && from != to, "night: two different hours, from 0 to 23")?;
-        require(self.camera.lamp <= 100, "camera.lamp: from 0 to 100")?;
-        require((15..=100).contains(&self.camera.warm_up), "camera.warm_up: from 15 to 100")?;
-        let camera = &self.camera;
-        for (name, value) in [
-            ("exposure", camera.exposure),
-            ("contrast", camera.contrast),
-            ("saturation", camera.saturation),
-            ("sharpness", camera.sharpness),
-        ] {
-            require((-2..=2).contains(&value), &format!("camera.{name}: from -2 to 2"))?;
-        }
-        require(camera.fixed_exposure <= 1200, "camera.fixed_exposure: from 0 to 1200")?;
-        require(camera.fixed_gain <= 30, "camera.fixed_gain: from 0 to 30")?;
-        require((100..=400).contains(&camera.zoom), "camera.zoom: from 100 to 400")?;
-        let inside = camera.zoom_x <= 1000 && camera.zoom_y <= 1000;
-        require(inside, "camera.zoom_x or zoom_y: from 0 to 1000")?;
+        self.camera.check()?;
         let name = slug(&self.name, 32) && !self.name.starts_with('-') && !self.name.ends_with('-');
         require(name, "name: lowercase letters, digits and dashes")?;
         require(self.language.is_empty() || slug(&self.language, 8), "language: two letters, or empty")?;

@@ -43,7 +43,12 @@ impl Live {
         let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, PORT))?;
         let (pages, key) = (live.pages.clone(), live.key.clone());
         let run = move || {
-            for mut page in listener.incoming().flatten() {
+            for page in listener.incoming() {
+                // Without a network or a free socket, asking again at once would only keep the chip busy.
+                let Ok(mut page) = page else {
+                    thread::sleep(PATIENCE);
+                    continue;
+                };
                 if let Ok(true) = greet(&mut page, &key, &look) {
                     let mut pages = pages.lock().unwrap_or_else(PoisonError::into_inner);
                     if pages.len() == MAX_PAGES {

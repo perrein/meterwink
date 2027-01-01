@@ -223,6 +223,11 @@ impl Meter {
                 reading.rate_per_minute = 0.0;
                 reading.change = 0.0;
                 reading.value = previous.map(|p| p.value);
+                // A photo that shows no digit at all does not tell how many decimals they give: the value must
+                // not be rounded up for it, as if the meter had moved.
+                let enough = |decimals: &usize| previous.is_none_or(|p| has_decimals(p.value, *decimals));
+                let most = reading.decimals + 2;
+                reading.decimals = (reading.decimals..most).find(enough).unwrap_or(most);
                 if matches!(status, Status::Decreased | Status::DecreasedTooFast)
                     && let Some(previous) = &mut self.previous
                 {
@@ -418,6 +423,12 @@ impl Number {
         // 16.98 * 100 is slightly less than 1698 in binary.
         (units + 1e-3) as u64
     }
+}
+
+/// Whether a value can be written with this many decimals.
+fn has_decimals(value: f64, decimals: usize) -> bool {
+    let units = value * 10u64.pow(decimals.min(MAX_DIGITS) as u32) as f64;
+    (units - libm::round(units)).abs() < 1e-3
 }
 
 /// Largest distance between the decimal point and the last digit.

@@ -81,13 +81,14 @@ impl<B: Board> App<B> {
         if self.demo.take().is_none() {
             return Ok(());
         }
-        self.board.remove(DEMO)?;
         self.history = self.board.load(HISTORY_BEFORE).map(|json| History::load(&json)).unwrap_or_default();
         let previous = load_previous(self.board.load(PREVIOUS_BEFORE));
         self.meters = meters(&self.config, |id| Stored::find(&previous, id));
         self.last.clear();
         self.store_previous()?;
         self.board.store(HISTORY, &self.history.stored())?;
+        // Only now: if the power fails before, the demonstration goes on, and can be stopped again.
+        self.board.remove(DEMO)?;
         self.board.remove(HISTORY_BEFORE)?;
         self.board.remove(PREVIOUS_BEFORE)?;
         // Nothing stays that is not real: the camera is used again, and this tells the state.

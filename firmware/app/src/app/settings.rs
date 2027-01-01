@@ -36,7 +36,6 @@ impl<B: Board> App<B> {
         result
     }
 
-    /// Without a restart, the network joined stays for now.
     /// All that must not be read by others, also in the forms in which it is sent.
     pub(crate) fn secrets(&self) -> Vec<String> {
         let Config { mqtt, influx, webhook, access, .. } = &self.config;
@@ -74,6 +73,7 @@ impl<B: Board> App<B> {
         secrets
     }
 
+    /// Without a restart, the network joined stays for now.
     pub(crate) fn set_wifi(&mut self, wifi: &WifiConfig, restart: bool) -> Result<(), String> {
         self.board.set_wifi(wifi)?;
         if restart {
