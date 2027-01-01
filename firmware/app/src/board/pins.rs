@@ -1,11 +1,11 @@
 //! What the user connects to the free pins of the board: a lamp, a button, a relay, a contact.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::checks::{require, slug};
+use crate::fields::{fields, words};
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PinConfig {
     /// Of the chip (GPIO).
     pub number: u8,
@@ -13,27 +13,24 @@ pub struct PinConfig {
     pub name: String,
     pub role: Role,
     /// On when the pin is at 0 V, as with a button to the ground and many relays.
-    #[serde(default)]
     pub inverted: bool,
     /// For a button or an input: what the pin reads when nothing drives it.
-    #[serde(default)]
     pub pull: Pull,
     /// For a strip of lights.
-    #[serde(default = "one")]
     pub lights: u8,
-    #[serde(default = "white")]
     pub color: [u8; 3],
 }
 
-fn one() -> u8 {
-    1
+impl PinConfig {
+    fn blank() -> Self {
+        let (number, name) = (0, String::new());
+        Self { number, name, role: Role::Input, inverted: false, pull: Pull::Up, lights: 1, color: [255; 3] }
+    }
 }
 
-fn white() -> [u8; 3] {
-    [255; 3]
-}
+fields!(PinConfig { number, name, role, inverted, pull, lights, color } from PinConfig::blank(), needs [number, name, role]);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     /// Lights the meter during the photos, with the brightness of the settings of the camera.
@@ -54,7 +51,9 @@ pub enum Role {
     Dimmer,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+words!(Role { "lamp" => Lamp, "strip" => Strip, "switched_lamp" => SwitchedLamp, "status" => Status, "button" => Button, "input" => Input, "switch" => Switch, "dimmer" => Dimmer });
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Pull {
     #[default]
@@ -62,6 +61,8 @@ pub enum Pull {
     Down,
     None,
 }
+
+words!(Pull { "up" => Up, "down" => Down, "none" => None });
 
 /// What a status light shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

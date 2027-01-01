@@ -1,10 +1,11 @@
 //! The web API. The README has the list.
 
-use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde::Serialize;
+use serde_json::{Value as Json, json};
 
 use crate::board::memory::outside;
 use crate::board::report;
+use crate::fields::{self, Read, maybe, need};
 use crate::network::wifi::check_password;
 use crate::records::archive::{self, Found};
 use crate::records::history::History;
@@ -57,9 +58,14 @@ impl Response {
     }
 }
 
-#[derive(Deserialize)]
 struct Level {
     level: u8,
+}
+
+impl Read for Level {
+    fn read(json: &Json) -> Result<Self, String> {
+        need(json, "level").map(|level| Self { level })
+    }
 }
 
 /// Followed by the name of a pin.
@@ -67,18 +73,24 @@ const PIN: &str = "/api/pin/";
 /// Followed by the name of a model.
 const MODEL: &str = "/api/model/";
 
-#[derive(Deserialize)]
 struct Join {
     name: String,
-    #[serde(default)]
     password: String,
     /// Kept for the day the others are missing, instead of joined now.
-    #[serde(default)]
     later: bool,
 }
 
+impl Read for Join {
+    fn read(json: &Json) -> Result<Self, String> {
+        Ok(Self {
+            name: need(json, "name")?,
+            password: maybe(json, "password")?,
+            later: maybe(json, "later")?,
+        })
+    }
+}
+
 /// The Wi-Fi without its passwords.
-#[derive(Deserialize)]
 struct WifiForm {
     /// The names to keep, the preferred one first.
     known: Vec<String>,
@@ -88,31 +100,57 @@ struct WifiForm {
     password: Option<String>,
 }
 
+impl Read for WifiForm {
+    fn read(json: &Json) -> Result<Self, String> {
+        Ok(Self {
+            known: need(json, "known")?,
+            alone: need(json, "alone")?,
+            open: need(json, "open")?,
+            password: maybe(json, "password")?,
+        })
+    }
+}
+
 /// Any earlier time is wrong: the firmware did not exist.
 const FIRST_TIME: i64 = 1_750_000_000;
 
-#[derive(Deserialize)]
 struct Time {
     time: i64,
 }
 
-#[derive(Deserialize)]
+impl Read for Time {
+    fn read(json: &Json) -> Result<Self, String> {
+        need(json, "time").map(|time| Self { time })
+    }
+}
+
 struct Erase {
     keep_wifi: bool,
 }
 
-#[derive(Deserialize)]
+impl Read for Erase {
+    fn read(json: &Json) -> Result<Self, String> {
+        need(json, "keep_wifi").map(|keep_wifi| Self { keep_wifi })
+    }
+}
+
 struct Value {
     /// The first one when it is missing.
     id: Option<String>,
     value: f64,
 }
 
+impl Read for Value {
+    fn read(json: &Json) -> Result<Self, String> {
+        Ok(Self { id: maybe(json, "id")?, value: need(json, "value")? })
+    }
+}
+
 /// Runs `work` on the JSON received.
-fn with<'a, T: Deserialize<'a>>(body: &'a [u8], work: impl FnOnce(T) -> Response) -> Response {
-    match serde_json::from_slice(body) {
+fn with<T: Read>(body: &[u8], work: impl FnOnce(T) -> Response) -> Response {
+    match fields::parse(body) {
         Ok(value) => work(value),
-        Err(e) => Response::error(400, "invalid", &e.to_string()),
+        Err(e) => Response::error(400, "invalid", &e),
     }
 }
 
@@ -180,13 +218,11 @@ impl<B: Board> App<B> {
                 Response::stored((!self.last_photo.is_empty()).then(|| outside(&self.last_photo)))
             }
             ("GET", "/api/history") => Response::json(&self.history),
-            ("PUT", "/api/history") => with(body, |history: History| {
-                if history.is_sound() {
-                    Response::done(self.set_history(history))
-                } else {
-                    Response::error(400, "invalid", "hours: not in order, or too many")
-                }
-            }),
+            ("PUT", "/api/history") => match History::from_json(body) {
+                Ok(history) if history.is_sound() => Response::done(self.set_history(history)),
+                Ok(_) => Response::error(400, "invalid", "hours: not in order, or too many"),
+                Err(e) => Response::error(400, "invalid", &e),
+            },
             ("PUT", path) if path.starts_with(PIN) => with(body, |Level { level }| {
                 if level > 100 {
                     return Response::error(400, "invalid", "level: from 0 to 100");

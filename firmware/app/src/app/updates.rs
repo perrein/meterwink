@@ -1,11 +1,12 @@
 //! New versions of the firmware: looks for them, and installs them.
 
 use log::{info, warn};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::App;
 use crate::board::{Board, Fetched};
+use crate::fields::{self, Read, need};
 use crate::release::{self, Updates, VERSION, Version};
 
 /// Stored just before a new version starts, to know afterwards whether it did.
@@ -16,11 +17,17 @@ const LOOK_EVERY: u64 = 24 * 3600;
 /// After a look that failed.
 const LOOK_AGAIN: u64 = 3600;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 struct Tried {
     version: String,
     /// The one that installed it.
     from: String,
+}
+
+impl Read for Tried {
+    fn read(json: &Value) -> Result<Self, String> {
+        Ok(Self { version: need(json, "version")?, from: need(json, "from")? })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -54,7 +61,7 @@ impl Update {
     pub(super) fn start(board: &mut impl Board) -> Self {
         let mut update =
             Self { releases: release::RELEASES.map(String::from), next: FIRST_LOOK, ..Self::default() };
-        let tried = board.load(TRIED).and_then(|json| serde_json::from_slice::<Tried>(&json).ok());
+        let tried = board.load(TRIED).and_then(|json| fields::parse::<Tried>(&json).ok());
         if let Some(Tried { version, from }) = tried {
             if from == VERSION {
                 warn!("version {version} did not work, back to version {VERSION}");

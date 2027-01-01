@@ -5,6 +5,7 @@ mod app;
 mod board;
 mod checks;
 mod config;
+mod fields;
 mod network;
 mod recognition;
 mod records;

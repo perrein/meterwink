@@ -4,19 +4,21 @@ use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::checks::{line, require};
+use crate::fields::fields;
 use crate::services::basic;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct AccessConfig {
     pub enabled: bool,
     pub user: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub password: Option<String>,
 }
+
+fields!(AccessConfig { enabled, user, password });
 
 impl Default for AccessConfig {
     fn default() -> Self {

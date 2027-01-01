@@ -1,9 +1,11 @@
 //! Which Wi-Fi network to join, and what to do when none is there.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
+use serde_json::Value as Json;
 
 use crate::Network;
 use crate::checks::require;
+use crate::fields::{self, Read, maybe, need};
 
 /// How many networks are remembered, so that those of later, of another house or of a new router can be given
 /// in advance. The last one is then forgotten.
@@ -14,8 +16,7 @@ const MOST_NOWHERE: usize = 5;
 const USABLE: i8 = -80;
 
 /// What the user chose. It is stored apart from the other settings, and never leaves the device.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct WifiConfig {
     /// The networks to join, the preferred one first.
     pub known: Vec<Known>,
@@ -33,15 +34,40 @@ pub struct WifiConfig {
     pub settled: bool,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+impl Read for WifiConfig {
+    fn read(json: &Json) -> Result<Self, String> {
+        json.as_object().ok_or(": must be an object")?;
+        // Other fields are left out without a word: losing the networks would be worse.
+        Ok(Self {
+            known: maybe(json, "known")?,
+            alone: maybe(json, "alone")?,
+            open: maybe(json, "open")?,
+            worked: maybe(json, "worked")?,
+            nowhere: maybe(json, "nowhere")?,
+            password: maybe(json, "password")?,
+            settled: maybe(json, "settled")?,
+        })
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Known {
     pub name: String,
-    #[serde(default)]
     pub password: String,
     /// Given while the settings were locked: maybe by someone else, who was near the device. On such a network,
     /// they stay locked.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub unproven: bool,
+}
+
+impl Read for Known {
+    fn read(json: &Json) -> Result<Self, String> {
+        Ok(Self {
+            name: need(json, "name")?,
+            password: maybe(json, "password")?,
+            unproven: maybe(json, "unproven")?,
+        })
+    }
 }
 
 /// How it goes.
@@ -78,7 +104,7 @@ impl WifiConfig {
     }
 
     pub fn from_json(text: &[u8]) -> Option<Self> {
-        serde_json::from_slice(text).ok()
+        fields::parse(text).ok()
     }
 
     /// Prefers this network from now on. The others stay, in case it does not work.

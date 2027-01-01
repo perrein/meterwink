@@ -5,10 +5,11 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Instant, SystemTime};
 
 use log::{LevelFilter, Log, Metadata, Record, SetLoggerError};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::Kept;
 use crate::board::memory::LARGEST_INSIDE;
+use crate::fields::words;
 use crate::time::iso;
 
 const LINES: usize = 200;
@@ -17,7 +18,7 @@ const LONGEST: usize = 300;
 const FIRST_TIME: u64 = 1_750_000_000;
 
 /// How much is logged.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Detail {
     Problems,
@@ -27,6 +28,8 @@ pub enum Detail {
     /// cause of a problem: the interesting lines leave sooner.
     Everything,
 }
+
+words!(Detail { "problems" => Problems, "normal" => Normal, "everything" => Everything });
 
 /// From now on. Our lines are told in more detail than those of the libraries, which tell a lot.
 pub(crate) fn set_detail(detail: Detail) {

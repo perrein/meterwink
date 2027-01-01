@@ -55,7 +55,8 @@ by `index.css`.
 
 In `firmware/app/src`: `app` is the state of the device and what it does; `recognition` goes from a photo to its digits;
 `records` is what is remembered; `sending` tells the values to other systems; `network` is how the device is reached, and by
-whom; `web` answers the pages; `board` is what the hardware has to offer.
+whom; `web` answers the pages; `board` is what the hardware has to offer. `fields.rs` reads the
+settings: a new one is added to its type and to the line `fields!` below it.
 
 Not there:
 

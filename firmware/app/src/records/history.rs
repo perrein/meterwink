@@ -40,7 +40,12 @@ pub struct Reading {
 
 impl History {
     pub fn load(json: &[u8]) -> Self {
-        serde_json::from_slice(json).unwrap_or_default()
+        Self::from_json(json).unwrap_or_default()
+    }
+
+    /// With `serde`, unlike the settings: a `Value` of thousands of numbers would take too much memory.
+    pub fn from_json(json: &[u8]) -> Result<Self, String> {
+        serde_json::from_slice(json).map_err(|e| e.to_string())
     }
 
     /// Whether a restored history can be used: in order, not too long, and with real values.

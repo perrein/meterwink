@@ -9,19 +9,19 @@
 //!
 //! Each pin has `<topic>/pin/<name>` with its state, and the outputs `<topic>/pin/<name>/set`.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::app::Last;
 use crate::board::pins::{self, PinConfig, Role};
 use crate::checks::{decimal, require};
 use crate::config::{MAIN, ValueConfig};
+use crate::fields::{fields, words};
 use crate::sending::home_assistant::{Rate, discovery, discovery_topic};
 use crate::time::iso;
 use crate::{Config, State, Trust};
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Mqtt {
     pub enabled: bool,
     /// Name or address, with the port if it is not the usual one.
@@ -47,8 +47,22 @@ pub struct Mqtt {
     pub discovery: String,
 }
 
+fields!(Mqtt {
+    enabled,
+    server,
+    encrypted,
+    authority,
+    certificate,
+    certificate_key,
+    user,
+    password,
+    topic,
+    home_assistant,
+    discovery
+});
+
 /// What the meter counts. The unit is not enough: water and gas are both in m³.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     Water,
@@ -56,6 +70,8 @@ pub enum Kind {
     Energy,
     Other,
 }
+
+words!(Kind { "water" => Water, "gas" => Gas, "energy" => Energy, "other" => Other });
 
 impl Default for Mqtt {
     fn default() -> Self {

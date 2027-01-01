@@ -2,12 +2,12 @@
 
 use std::net::Ipv4Addr;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::checks::require;
+use crate::fields::fields;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Addressing {
     pub address: Ipv4Addr,
     pub mask: Ipv4Addr,
@@ -15,6 +15,15 @@ pub struct Addressing {
     pub gateway: Ipv4Addr,
     pub dns: Ipv4Addr,
 }
+
+impl Addressing {
+    const NONE: Self = {
+        let none = Ipv4Addr::UNSPECIFIED;
+        Self { address: none, mask: none, gateway: none, dns: none }
+    };
+}
+
+fields!(Addressing { address, mask, gateway, dns } from Addressing::NONE, needs [address, mask, gateway, dns]);
 
 impl Addressing {
     /// Refuses what could never work.

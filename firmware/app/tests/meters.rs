@@ -15,7 +15,7 @@ fn real_meters() {
     for meter in &meters {
         let name = meter["photo"].as_str().unwrap();
         let value = json!({"digits": meter["digits"], "needles": meter["needles"]});
-        let config: Config = serde_json::from_value(json!({"values": [value]})).unwrap();
+        let config = Config::from_json(json!({"values": [value]}).to_string().as_bytes()).unwrap();
         let model = |name: &str| {
             let content = fs::read(folder.join(format!("../../models/{name}.tflite"))).unwrap();
             ModelFile::new(name, content)

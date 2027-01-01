@@ -1,14 +1,14 @@
 //! How fast the chip works, and what it saves when it has nothing to do.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::checks::require;
+use crate::fields::fields;
 
 /// In MHz. Slower, the chip would also slow the camera and the Wi-Fi down.
 const SPEEDS: [u16; 3] = [80, 160, 240];
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Power {
     /// In MHz, while there is work.
     pub speed: u16,
@@ -21,6 +21,8 @@ pub struct Power {
     /// 0 when nobody measured it. Only for the estimate of the pages.
     pub board: u16,
 }
+
+fields!(Power { speed, rest, wifi_rest, board });
 
 impl Default for Power {
     fn default() -> Self {

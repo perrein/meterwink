@@ -396,7 +396,7 @@ fn refuses_wrong_settings() {
     let area = |x: u32| json!({"x": x, "y": 0, "width": 20, "height": 32});
     for (config, field) in [
         (json!({"values": [{"digits": [area(621)]}]}), "digits"),
-        (json!({"values": [{"digits": [area(70_000)]}]}), "invalid value"),
+        (json!({"values": [{"digits": [area(70_000)]}]}), "values.digits.x"),
         (json!({"values": [{"digits": vec![area(0); 13]}]}), "digits"),
         (json!({"markers": [area(0)]}), "markers"),
         (json!({"markers": [area(0), area(10)]}), "markers"),

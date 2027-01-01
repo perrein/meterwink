@@ -16,22 +16,17 @@ use std::{env, fs};
 
 use meter_app::{Config, ModelFile, Models, Pipeline};
 use meter_core::Position;
-use serde::Deserialize;
-
-/// Other fields are not needed here.
-#[derive(Deserialize)]
-struct Backup {
-    config: Config,
-    /// As a `data:` address.
-    photo: Option<String>,
-}
+use serde_json::Value;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<_> = env::args().skip(1).collect();
     let [backup, photos, images, names @ ..] = &arguments[..] else {
         return Err("give the backup, the folder of the photos, and one for the images".into());
     };
-    let Backup { mut config, photo } = serde_json::from_slice(&fs::read(backup)?)?;
+    let backup: Value = serde_json::from_slice(&fs::read(backup)?)?;
+    let mut config = Config::from_json(backup["config"].to_string().as_bytes())?;
+    // As a `data:` address.
+    let photo = backup["photo"].as_str();
     for name in names {
         if name.starts_with("ana-") {
             config.needle_model.clone_from(name);
@@ -49,7 +44,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let digits = config.digit_models().map(|name| model(name)).collect::<Result<_, _>>()?;
     let models = Models { digits, needles: model(&config.needle_model)? };
-    let reference = photo.as_deref().and_then(|photo| photo.split_once("base64,"));
+    let reference = photo.and_then(|photo| photo.split_once("base64,"));
     let reference = decode(reference.map(|(_, data)| data).unwrap_or_default());
     let mut pipeline = Pipeline::new(&config, models, &reference).map_err(|e| format!("{e:?}"))?;
 

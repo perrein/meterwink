@@ -2,8 +2,10 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{Serialize, Serializer};
 use serde_json::Value;
+
+use crate::fields::words;
 
 /// Of this firmware. GitHub gives the one of the release that it builds.
 pub const VERSION: &str = match option_env!("METER_VERSION") {
@@ -15,7 +17,7 @@ pub const VERSION: &str = match option_env!("METER_VERSION") {
 pub const RELEASES: Option<&str> = option_env!("METER_RELEASES");
 
 /// What the device does with a new version.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Updates {
     /// Does not even look for one.
@@ -24,6 +26,8 @@ pub enum Updates {
     Tell,
     Install,
 }
+
+words!(Updates { "never" => Never, "tell" => Tell, "install" => Install });
 
 /// Compared number by number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

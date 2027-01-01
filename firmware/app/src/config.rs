@@ -3,20 +3,20 @@
 use log::warn;
 use meter_core::{Kind, Settings};
 use meter_vision::Region;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::board::pins::{self, PinConfig};
 use crate::board::power::Power;
 use crate::checks::{line, require, slug};
+use crate::fields::{self, Read, fields, maybe, need, words};
 use crate::journal::Detail;
 use crate::mqtt::{self, Mqtt};
 use crate::release::Updates;
 use crate::services::{Influx, Webhook};
 use crate::{AccessConfig, ArchiveConfig, recognition::models};
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Config {
     /// On the network: `http://<name>.local`.
     pub name: String,
@@ -54,18 +54,45 @@ pub struct Config {
     pub log: Detail,
 }
 
+fields!(Config {
+    name,
+    language,
+    time_server,
+    camera,
+    rotation,
+    markers,
+    reach,
+    values,
+    digit_model,
+    second_digit_model,
+    third_digit_model,
+    needle_model,
+    interval,
+    attempts,
+    night,
+    mqtt,
+    influx,
+    webhook,
+    archive,
+    pins,
+    power,
+    access,
+    updates,
+    log
+});
+
 /// When nobody uses anything, in hours of the clock. It ends the day after when `to` is not after `from`.
 /// Only the pages use it: they know the local time.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Night {
     pub from: u8,
     pub to: u8,
 }
 
+fields!(Night { from, to });
+
 /// One of the numbers that the meter shows.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ValueConfig {
     /// Never changes, whatever its name becomes: it is in the topics and in what is stored.
     pub id: String,
@@ -80,11 +107,12 @@ pub struct ValueConfig {
     pub meter: MeterConfig,
 }
 
+fields!(ValueConfig { id, name, kind, digits, needles, unit, meter });
+
 /// The `id` of the first value. Alone, a value needs none: topics and names leave this one out.
 pub const MAIN: &str = "main";
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Camera {
     /// Brightness of the lamp during photos, in percent.
     pub lamp: u8,
@@ -114,7 +142,25 @@ pub struct Camera {
     pub zoom_y: u16,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+fields!(Camera {
+    lamp,
+    board_lamp,
+    warm_up,
+    exposure,
+    contrast,
+    saturation,
+    sharpness,
+    fixed_exposure,
+    fixed_gain,
+    mirror,
+    flip,
+    portrait,
+    zoom,
+    zoom_x,
+    zoom_y
+});
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Rect {
     pub x: u16,
     pub y: u16,
@@ -122,18 +168,33 @@ pub struct Rect {
     pub height: u16,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+impl Read for Rect {
+    fn read(json: &Value) -> Result<Self, String> {
+        Ok(Self {
+            x: need(json, "x")?,
+            y: need(json, "y")?,
+            width: need(json, "width")?,
+            height: need(json, "height")?,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Needle {
     #[serde(flatten)]
     pub area: Rect,
     /// Turns counterclockwise.
-    #[serde(default)]
     pub reversed: bool,
 }
 
+impl Read for Needle {
+    fn read(json: &Value) -> Result<Self, String> {
+        Ok(Self { area: Rect::read(json)?, reversed: maybe(json, "reversed")? })
+    }
+}
+
 /// See `meter_core::Settings`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct MeterConfig {
     pub decimal_shift: i8,
     pub extended_resolution: bool,
@@ -148,8 +209,21 @@ pub struct MeterConfig {
     pub rate_limit: RateLimit,
 }
 
+fields!(MeterConfig {
+    decimal_shift,
+    extended_resolution,
+    drum_change_start,
+    ignore_leading_unreadable,
+    unreadable,
+    repair_doubtful,
+    check_digit_changes,
+    use_previous,
+    allow_decrease,
+    rate_limit
+});
+
 /// See `meter_core::Unreadable`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Unreadable {
     Refuse,
@@ -157,12 +231,31 @@ pub enum Unreadable {
     ReplaceAll,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+words!(Unreadable { "refuse" => Refuse, "replace_start" => ReplaceStart, "replace_all" => ReplaceAll });
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RateLimit {
     Off,
     PerMinute(f64),
     PerReading(f64),
+}
+
+impl Read for RateLimit {
+    fn read(json: &Value) -> Result<Self, String> {
+        if json == "off" {
+            return Ok(Self::Off);
+        }
+        let map = json
+            .as_object()
+            .filter(|map| map.len() == 1)
+            .ok_or(": must be off, per_minute or per_reading")?;
+        if map.contains_key("per_minute") {
+            need(json, "per_minute").map(Self::PerMinute)
+        } else {
+            need(json, "per_reading").map(Self::PerReading)
+        }
+    }
 }
 
 impl Default for Config {
@@ -371,14 +464,19 @@ fn remove(json: &mut Value, field: &str) -> bool {
 }
 
 impl Config {
+    /// As the API gives them. They are not checked.
+    pub fn from_json(json: &[u8]) -> Result<Self, String> {
+        fields::parse(json)
+    }
+
     /// From what was stored, maybe by another version of the firmware: what this one does not know or
     /// does not accept is left out, and all the rest stays.
     pub(crate) fn recover(json: &[u8]) -> Self {
-        let read = |json: &[u8]| {
-            let config: Self = serde_json::from_slice(json).map_err(|e| e.to_string())?;
+        let read = |config: Result<Self, String>| {
+            let config = config?;
             config.check().map(|()| config)
         };
-        if let Ok(config) = read(json) {
+        if let Ok(config) = read(Self::from_json(json)) {
             return config;
         }
         let stored: Value = serde_json::from_slice(json).unwrap_or_default();
@@ -391,8 +489,7 @@ impl Config {
             loop {
                 let mut more = kept.clone();
                 more.insert(name.clone(), part.clone());
-                // As text again: reading the settings from a `Value` would double the size of that code.
-                match read(Value::Object(more.clone()).to_string().as_bytes()) {
+                match read(Self::read(&Value::Object(more.clone()))) {
                     Ok(better) => (config, kept) = (better, more),
                     Err(e) => {
                         warn!("settings: {name}: {e}");

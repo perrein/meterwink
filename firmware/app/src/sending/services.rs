@@ -1,15 +1,15 @@
 //! Sends each reading to other services over HTTP: an InfluxDB database, and any address that
 //! accepts JSON (a webhook).
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::app::Last;
 use crate::checks::{decimal, line, require, url};
 use crate::config::MAIN;
+use crate::fields::{fields, words};
 use crate::network::trust::Trust;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Influx {
     pub enabled: bool,
     /// 1 has databases and users, 2 and 3 have buckets, organizations and tokens.
@@ -34,8 +34,22 @@ pub struct Influx {
     pub certificate_key: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+fields!(Influx {
+    enabled,
+    version,
+    server,
+    database,
+    organization,
+    user,
+    secret,
+    measurement,
+    field,
+    authority,
+    certificate,
+    certificate_key
+});
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Webhook {
     pub enabled: bool,
     pub url: String,
@@ -55,7 +69,9 @@ pub struct Webhook {
     pub certificate_key: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+fields!(Webhook { enabled, url, key, user, password, photo, authority, certificate, certificate_key });
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SendPhoto {
     #[default]
@@ -63,6 +79,8 @@ pub enum SendPhoto {
     Failures,
     Always,
 }
+
+words!(SendPhoto { "never" => Never, "failures" => Failures, "always" => Always });
 
 impl SendPhoto {
     pub(crate) fn wanted(self, readings: &[Last], photo: &[u8]) -> bool {

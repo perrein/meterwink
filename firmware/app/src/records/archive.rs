@@ -5,11 +5,12 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::app::Last;
 use crate::checks::require;
+use crate::fields::fields;
 use crate::journal;
 use crate::services::SendPhoto;
 use crate::time::iso;
@@ -19,8 +20,7 @@ const READINGS: &str = "readings.csv";
 /// What the device wrote in its log. Kept as long as the photos.
 const LOG: &str = "log.txt";
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ArchiveConfig {
     pub photos: SendPhoto,
     /// How long they are kept, or 0 for as long as there is room.
@@ -28,6 +28,8 @@ pub struct ArchiveConfig {
     pub readings: bool,
     pub reading_days: u16,
 }
+
+fields!(ArchiveConfig { photos, photo_days, readings, reading_days });
 
 impl Default for ArchiveConfig {
     fn default() -> Self {

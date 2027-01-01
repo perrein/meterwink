@@ -1,11 +1,9 @@
 //! The certificates of encrypted connections.
 
-use serde::{Deserialize, Serialize};
-
 use crate::checks::require;
 
 /// What a connection needs. All in PEM, and empty when not used.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Trust {
     /// Signs the certificate of the server. Without it, the usual public ones are trusted.
     pub authority: String,

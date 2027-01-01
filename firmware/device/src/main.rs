@@ -225,7 +225,7 @@ fn run() -> Result<Infallible, Box<dyn Error>> {
                 let response = app.handle(call.method, &call.path, &call.body);
                 // The others come too often to be worth a line.
                 if call.method != "GET" && call.path != "/api/photo" || response.status >= 500 {
-                    let time = used.elapsed().as_millis();
+                    let time = used.elapsed().as_millis() as u64;
                     info!("{} {}: {} in {time} ms", call.method, call.path, response.status);
                 }
                 // The browser may have left.

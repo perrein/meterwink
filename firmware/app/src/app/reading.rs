@@ -4,27 +4,38 @@ use std::time::{Duration, Instant};
 
 use log::{debug, info};
 use meter_core::{Meter, Previous, Status, Unreadable};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::{App, HISTORY, Last, PREVIOUS, REFERENCE, TEST_PHOTO, mark};
 use crate::board::memory::outside;
 use crate::board::pins::Light;
+use crate::fields::{self, Read, maybe, need};
 use crate::mqtt::Link;
 use crate::recognition::pipeline::{Clock, Error, ModelFile, Models, Pipeline, Report, Seen};
 use crate::records::history::{History, Reading};
 use crate::{Board, Camera, Config, ValueConfig, recognition::models};
 
 /// A value that is kept for after a restart.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 pub(super) struct Stored {
     /// Of the value.
     pub(super) id: String,
     pub(super) value: f64,
     pub(super) time: i64,
     /// See `Previous`.
-    #[serde(default)]
     guessed: u64,
+}
+
+impl Read for Stored {
+    fn read(json: &Value) -> Result<Self, String> {
+        Ok(Self {
+            id: need(json, "id")?,
+            value: need(json, "value")?,
+            time: need(json, "time")?,
+            guessed: maybe(json, "guessed")?,
+        })
+    }
 }
 
 impl Stored {
@@ -35,7 +46,7 @@ impl Stored {
 }
 
 pub(super) fn load_previous(json: Option<Vec<u8>>) -> Vec<Stored> {
-    json.and_then(|json| serde_json::from_slice(&json).ok()).unwrap_or_default()
+    json.and_then(|json| fields::parse(&json).ok()).unwrap_or_default()
 }
 
 /// The meters of the settings, with what they showed before.
