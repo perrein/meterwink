@@ -337,7 +337,7 @@ fn main() -> io::Result<()> {
     fs::create_dir_all(&folder)?;
     journal::start(Box::new(Print), None).map_err(|e| io::Error::other(e.to_string()))?;
     if has_trouble() {
-        info!(target: "meter_device", "version 0.1.1, started after: Software");
+        info!(target: "meter_device", "version 0.1.2, started after: Software");
         let network = "meter_device::network";
         warn!(target: network, "network lost (4, -58 dBm, the wifi was resting)");
         info!(target: network, "the network is back after 4 s");
