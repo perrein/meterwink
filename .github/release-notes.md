@@ -1,42 +1,28 @@
 ## What is new
 
-**In short:** the Wi-Fi comes back by itself much faster after a cut, the pages tell what went wrong, and several cases that could show a wrong value or lose the history are corrected. Your settings, your history and your networks stay as they are.
+**In short:** a new model reads the digits better, above all on the ESP32-CAM, and choosing your own Wi-Fi network again can no longer lock you out of the settings. Your settings, your history and your networks stay as they are.
 
-### A steadier Wi-Fi
+### Digits that are read better
 
-- **Back in seconds.** After a cut, the device joins its network again at once, then after 2, 5, 10 and every 15 seconds. After 30 seconds it also tries your other networks, without a restart.
-- **Routers that do not bear a resting Wi-Fi.** To save power, the Wi-Fi rests between two messages, and some routers then drop the device. It now notices, and keeps its Wi-Fi awake on that network only. It tries the rest again some days later.
-- **"Connected, but nothing goes through" is noticed sooner.** The router is asked for a sign of life every 30 seconds instead of every minute, and every 2 seconds as soon as it is silent.
-- **Back to your preferred network**, once it is there again with a good signal.
+- **Wink Digits v1.4** takes the place of v1.2, as the first of the two models that read each digit. It also learned from thousands of photos of real water meters, and from images without any digit.
+- **Fewer digits left unread, and fewer wrong ones.** On 12,400 digits of water meters kept aside for the test:
 
-### Easier to understand
+| Board | Wrong, before | Wrong, now | Not read, before | Not read, now |
+|---|---|---|---|---|
+| ESP32-S3 | 16 | 15 | 190 | 138 |
+| ESP32-CAM | 61 | 27 | 375 | 169 |
 
-- **What went wrong:** the Wi-Fi page lists the last 30 troubles, with when, why, how long and what solved them.
-- **Signal bars** in the list of networks, the strongest first.
-- **A log that can be searched,** by subject or by words.
-- **A diagnostic file** to ask for help: the state, the settings, the Wi-Fi troubles and the log, without any password.
+- **Fewer false digits.** An edge, a stain or a badly placed frame is less often taken for a digit.
+- The firmware keeps its size, and a reading takes as long as before.
+
+**Nothing to do:** a device that uses v1.2 takes v1.4 by itself at the update. The models that you chose yourself stay. To use the new one on a device without v1.2, open the Device page, "Meter and values", "Advanced settings", "Other models", then "Back to the default models".
 
 ### Corrected
 
-**Values and history**
-
-- After a photo without any readable digit, the value that was kept could be rounded up (11140.56 became 11140.6), also in Home Assistant.
-- A correction sent by MQTT with "retain" came back at each connection, and put the old value again.
-- A power cut while a demonstration was ending could lose the real history.
-- Changing the InfluxDB or webhook settings during a demonstration sent made-up values to your server.
-
-**Reliability**
-
-- The storage was formatted when it could not be opened at the first try. The device now tries again before.
-- On the memory card, one file that could not be removed stopped the archive.
-- A page left open in a tab that nobody sees kept the Wi-Fi awake and held back automatic updates.
-- A very slow download of an update kept the device from reading. It now stops after 15 minutes.
-- The settings of a test photo, and the time that a phone gives, are now checked like the others.
-
-### Lighter
-
-- **ESP32-S3:** about 130 KB of fast memory stay free during a reading, where 7 KB did. Readings take as long as before.
-- **ESP32-CAM:** the firmware is about 90 KB smaller, which leaves room for what comes next.
+- While the settings were locked, choosing the network in use again could keep you locked out for good. It no longer does.
+- A Wi-Fi cut of a moment no longer makes the device believe that it left your network.
+- A network given through the USB cable counts as one of yours.
+- The page of a locked device now tells why choosing the same network again opens nothing, and leaves that network out of the list.
 
 ## Installing
 
