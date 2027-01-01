@@ -40,7 +40,7 @@ use console::Console;
 use esp_idf_svc::hal::cpu::Core;
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::hal::reset::{self, ResetReason};
-use esp_idf_svc::hal::task::thread::ThreadSpawnConfiguration;
+use esp_idf_svc::hal::task::thread::{MallocCap, ThreadSpawnConfiguration};
 use esp_idf_svc::log::EspIdfLogger;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use guard::Guard;
@@ -200,7 +200,7 @@ fn run() -> Result<Infallible, Box<dyn Error>> {
     });
     let _server = server::start(&app.access(), &app.shown(), work)?;
     let meter = monitor::Meter::new(thermometer);
-    next_thread(c"live", None);
+    next_thread(c"live", None, Stack::Outside);
     match Live::start(move || meter.look()) {
         Ok(live) => app.set_live(live),
         // Pages then ask for the state from time to time.
@@ -585,9 +585,23 @@ impl Board for Device {
     }
 }
 
+/// Where the stack of a thread is.
+#[derive(Clone, Copy, PartialEq)]
+enum Stack {
+    /// Inside the chip, as it must be for all that writes to the flash.
+    Inside,
+    /// In the PSRAM where the chip allows it, which leaves the room inside to the rest. Only for threads that never
+    /// change where the flash is seen in the memory, as an update does: the ESP32-S3 then stops them.
+    Outside,
+}
+
 /// Prepares the threads that this one starts from now on. The names are shown by the monitor.
-fn next_thread(name: &'static CStr, core: Option<Core>) {
-    let settings = ThreadSpawnConfiguration { name: Some(name), pin_to_core: core, ..Default::default() };
+fn next_thread(name: &'static CStr, core: Option<Core>, stack: Stack) {
+    let mut settings = ThreadSpawnConfiguration { name: Some(name), pin_to_core: core, ..Default::default() };
+    // The ESP32 stops reading the PSRAM each time it reads or writes the flash: no stack can be there.
+    if cfg!(esp32s3) && stack == Stack::Outside {
+        settings.stack_alloc_caps = MallocCap::Spiram | MallocCap::Cap8bit;
+    }
     if let Err(e) = settings.set() {
         warn!("thread {name:?}: {e}");
     }
@@ -600,14 +614,14 @@ fn spawn(
     stack: usize,
     work: impl FnOnce() + Send + 'static,
 ) -> io::Result<JoinHandle<()>> {
-    next_thread(name, None);
+    next_thread(name, None, Stack::Inside);
     let started = thread::Builder::new().stack_size(stack).spawn(work);
     prepare_helper();
     started
 }
 
 fn prepare_helper() {
-    next_thread(c"helper", Some(Core::Core1));
+    next_thread(c"helper", Some(Core::Core1), Stack::Outside);
 }
 
 /// Leaves the time to answer the browser.

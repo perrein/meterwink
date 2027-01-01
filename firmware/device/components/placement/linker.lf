@@ -1,0 +1,14 @@
+# Data that the camera driver keeps at fixed places inside the chip, and that nothing needs fast: the tables of its JPEG
+# compressor, used only with sensors that make no JPEG, and its list of sensors. On the boards that allow it
+# (CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY), they go to the PSRAM: 10 KB more stay free.
+#
+# Not what mDNS keeps: it holds the block of its task, which FreeRTOS only takes inside the chip, and stops otherwise.
+
+[mapping:placement_camera]
+archive: libespressif__esp32-camera.a
+entries:
+    if ESP_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        jpge (extram_bss)
+        sccb-ng (extram_bss)
+    else:
+        * (default)

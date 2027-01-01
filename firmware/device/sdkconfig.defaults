@@ -20,6 +20,12 @@ CONFIG_LWIP_TCP_RECVMBOX_SIZE=16
 # Twice the usual, for the messages to everyone that a router sends when the Wi-Fi that rests is awake: some take their
 # time. Without them, the router forgets where the device is.
 CONFIG_ESP_WIFI_SLP_DEFAULT_WAIT_BROADCAST_DATA_TIME=30
+# Half the usual buffers to send, which stay inside the chip, 1.7 KB each: what waits for one is kept in the PSRAM.
+# The pages load as fast. The buffers to receive keep their number, which ESP-IDF gives as the least with PSRAM.
+CONFIG_ESP_WIFI_STATIC_TX_BUFFER_NUM=8
+# What answers to the name of the device keeps its data in the PSRAM, and so does the list of what the settings hold.
+CONFIG_MDNS_MEMORY_ALLOC_SPIRAM=y
+CONFIG_NVS_ALLOCATE_CACHE_IN_SPIRAM=y
 # Browsers send long headers.
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=2048
 CONFIG_LWIP_MAX_SOCKETS=20

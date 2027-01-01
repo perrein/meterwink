@@ -445,6 +445,19 @@ the lamps, buttons and contacts would have to keep the chip awake.
 On the ESP32-S3, the firmware is copied to the PSRAM at start, which is faster than the flash: a reading of five digits
 that all need several looks went from 7.65 to 7.0 seconds.
 
+## Memory
+
+The chip has little memory of its own, 360 KB on the ESP32-S3, and 8 MB of PSRAM, which is slower. The Activity page
+calls them fast and large memory. The Wi-Fi, the camera and all that writes to the flash need the fast one, so the rest
+is kept out of it: the photos, the models and the history, but also, on the ESP32-S3, the threads that read the digits
+and that feed the Activity page, what answers to the name of the device, and the parts of the Wi-Fi and of the system
+that a firmware usually keeps there to be faster. On the test board, 165 KB of the fast memory stay free at rest and
+130 KB during a reading, where 7 KB stayed, and a reading takes as long. The settings are in
+`firmware/device/sdkconfig.defaults` and `sdkconfig.defaults.esp32s3`, with the reason for each.
+
+The models stay in the large memory between two readings: loading them again each time would take longer than the
+reading.
+
 ## Crashes
 
 After a crash, the Device page and the log show the reason, and the first reading only comes after 5

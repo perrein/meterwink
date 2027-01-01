@@ -59,4 +59,8 @@ remote_component = { name = "joltwallet/littlefs", version = "1.14" }
 [[package.metadata.esp-idf-sys.extra_components]]
 remote_component = { name = "espressif/mdns", version = "1.8" }
 
+# Where some data of the components above goes in the memory.
+[[package.metadata.esp-idf-sys.extra_components]]
+component_dirs = "components"
+
 [workspace]

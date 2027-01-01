@@ -3,6 +3,23 @@ CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
+# Only what is under 4 KB goes inside the chip first, the rest to the PSRAM. With the 64 KB of the other boards, a
+# reading filled the inside down to 7 KB free, at the same speed. The 32 KB kept aside below do not prevent it: what is
+# under the limit may take them too.
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
+# On this chip, code that is kept in the memory takes its room from the rest. Since the firmware runs from the PSRAM
+# (below), the chip never stops reading it, so these parts need not be kept there: 36 KB more stay free, and a reading
+# takes as long as before.
+CONFIG_ESP_WIFI_IRAM_OPT=n
+CONFIG_ESP_WIFI_RX_IRAM_OPT=n
+CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
+CONFIG_HEAP_PLACE_FUNCTION_INTO_FLASH=y
+CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
+# What the Wi-Fi and the network keep at fixed places goes to the PSRAM too, 13 KB, and with it what
+# `components/placement` names, 10 KB.
+CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
+# The stack of what answers to the name of the device is there as well. The ESP32 refuses a stack in the PSRAM.
+CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM=y
 # Photos and models are read from the PSRAM and the flash through this cache.
 CONFIG_ESP32S3_DATA_CACHE_64KB=y
 CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
