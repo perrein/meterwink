@@ -185,6 +185,12 @@ impl WifiConfig {
         self.known.iter().any(|known| known.name == name && !known.unproven)
     }
 
+    /// Whether the user gave just this with the settings open. Hearing it again teaches nothing new: it must not
+    /// bring a doubt, or the owner who chooses the network in use again would lock themselves out for good.
+    pub fn is_sure(&self, name: &str, password: &str) -> bool {
+        self.known.iter().any(|known| known.name == name && known.password == password && !known.unproven)
+    }
+
     /// This network was given while the settings were locked.
     pub fn doubt(&mut self, name: &str) {
         self.known.iter_mut().filter(|known| known.name == name).for_each(|known| known.unproven = true);

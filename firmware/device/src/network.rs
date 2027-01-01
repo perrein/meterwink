@@ -812,11 +812,16 @@ impl Wifi {
 
     pub fn state(&self) -> WifiState {
         let joined = self.joined.then(|| self.wifi.wifi().get_ap_info().ok()).flatten();
+        // While a network is only missing for a moment, the device is still where it was: this must not lock it.
+        let joined = match &joined {
+            Some(joined) => Some(joined.ssid.as_str()),
+            None => self.joined.then_some(self.name.as_str()),
+        };
         WifiState {
             alone: self.config.alone,
             own: self.own,
-            chosen: joined.as_ref().is_some_and(|joined| self.config.knows(&joined.ssid)),
-            trusted: joined.is_some_and(|joined| self.config.trusts(&joined.ssid)),
+            chosen: joined.is_some_and(|name| self.config.knows(name)),
+            trusted: joined.is_some_and(|name| self.config.trusts(name)),
             welcome: self.welcome,
             refused: self.refused.clone().filter(|name| self.config.knows(name)),
             nowhere: self.config.nowhere.clone(),

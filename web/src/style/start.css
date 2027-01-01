@@ -51,6 +51,9 @@
   .says-first { padding: 4.5rem 4.5rem 0; }
   .stage.first h1 { font-size: 5rem; line-height: 1.08; }
   .says-first p { margin-top: 1.375rem; font-size: 1.3125rem; }
+  /* The name of a network can be long, and the stream passes right below. */
+  .first.locked { --fall: 31rem; }
+  .locked .says-first p { max-width: none; }
   .pool { flex: 0 0 29rem; margin-top: var(--fall); padding: 2rem 2.5rem; }
   .thread { display: block; position: absolute; left: 0; top: calc(var(--fall) - 3.75rem); width: 100%; height: 2.5rem; }
   .first .bend { right: 23.0625rem; top: calc(var(--fall) - 3.4375rem); z-index: 1; }

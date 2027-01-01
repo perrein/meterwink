@@ -774,6 +774,13 @@ fn locked_away_from_the_networks_of_the_owner() {
         assert!(meter_app::web::open_when_locked("GET", &format!("{path}?x")));
     }
 
+    // Giving the network of the owner once more, as it is known, changes nothing: it still opens the settings.
+    for later in [false, true] {
+        let same = json!({"name": "home", "password": "of my wifi", "later": later});
+        assert_eq!(call(&mut app, "PUT", "/api/network", same).0, 200);
+        assert!(app.board_mut().wifi.trusts("home"), "{later}");
+    }
+
     // A network can be given, but it does not open the settings: the neighbour could give one too.
     let other = json!({"name": "new router", "password": "its password"});
     assert_eq!(call(&mut app, "PUT", "/api/network", other).0, 200);
@@ -790,6 +797,17 @@ fn locked_away_from_the_networks_of_the_owner() {
         ..WifiState::default()
     };
     assert!(app.board_mut().wifi.locks(&on("new router")));
+    // Nor does giving it again.
+    let other = json!({"name": "new router", "password": "its password"});
+    assert_eq!(call(&mut app, "PUT", "/api/network", other.clone()).0, 200);
+    assert!(!app.board_mut().wifi.trusts("new router"));
+
+    // Who holds the cable of the device is its owner. The others stay locked out meanwhile.
+    let given = app.handle_at_device("PUT", "/api/network", other.to_string().as_bytes());
+    assert_eq!(given.status, 200);
+    assert!(app.board_mut().wifi.trusts("new router") && locked(&mut app));
+    assert_eq!(app.handle_at_device("GET", "/api/config", b"").status, 200);
+    assert!(app.access().is_locked());
 
     // What opens it: the button of the device, a network of the owner, a password for the pages, or the choice to
     // live without a network.

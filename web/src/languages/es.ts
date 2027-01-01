@@ -913,6 +913,8 @@ const spanish: Texts = {
   'The settings are locked': 'Los ajustes están bloqueados',
   'The device is on {0}, a network that you did not choose. Here it can only be given yours.': 'El dispositivo está en {0}, una red que no has elegido. Aquí solo se le puede dar la tuya.',
   'The device lost its network and made its own. Here it can only be given one.': 'El dispositivo ha perdido su red y ha creado la suya. Aquí solo se le puede dar una.',
+  'The device is on {0}. This network was given while the settings were locked: choosing it again opens nothing.': 'El dispositivo está en {0}. Esta red se dio mientras los ajustes estaban bloqueados: elegirla de nuevo no abre nada.',
+  'The device restarts, and this page opens by itself.': 'El dispositivo se reinicia y esta página se abre sola.',
   'To open everything again': 'Para abrirlo todo de nuevo',
   'Everyone near the device can join “Meter” and open these pages: give this network or the pages a password.': 'Cualquiera que esté cerca del dispositivo puede unirse a «Meter» y abrir estas páginas: pon una contraseña a esta red o a las páginas.',
   'The router was not heard any more': 'Ya no se oía el router',

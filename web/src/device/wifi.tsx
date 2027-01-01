@@ -56,8 +56,9 @@ function Join({ network, back, trying }: { network: Network; back: () => void; t
   </form>;
 }
 
-/** `wanted` is a network whose password has to be typed again. `trying` is told when the device goes to join one. */
-export function Search({ wanted, trying }: { wanted?: string; trying?: (yes: boolean) => void }) {
+/** `wanted` is a network whose password has to be typed again. `trying` is told when the device goes to join one. `without`
+ * is not worth choosing. */
+export function Search({ wanted, trying, without }: { wanted?: string; trying?: (yes: boolean) => void; without?: string }) {
   const [networks, setNetworks] = useState<Network[] | null>(null);
   const [failed, setFailed] = useState('');
   const [chosen, setChosen] = useState<Network | null>(wanted ? { name: wanted, secured: true, signal: 0 } : null);
@@ -65,7 +66,7 @@ export function Search({ wanted, trying }: { wanted?: string; trying?: (yes: boo
     setChosen(null);
     setNetworks(null);
     setFailed('');
-    get<Network[]>('networks').then(setNetworks, error => setFailed(error.message));
+    get<Network[]>('networks').then(found => setNetworks(found.filter(({ name }) => name !== without)), error => setFailed(error.message));
   };
   useEffect(() => { if (!wanted) search(); }, []);
   if (chosen) return <Join network={chosen} back={search} trying={trying} />;

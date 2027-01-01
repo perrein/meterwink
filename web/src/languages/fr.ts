@@ -911,6 +911,8 @@ const french = {
   'The settings are locked': 'Les réglages sont verrouillés',
   'The device is on {0}, a network that you did not choose. Here it can only be given yours.': 'L’appareil est sur {0}, un réseau que tu n’as pas choisi. Ici, on peut seulement lui donner le tien.',
   'The device lost its network and made its own. Here it can only be given one.': 'L’appareil a perdu son réseau et a créé le sien. Ici, on peut seulement lui en donner un.',
+  'The device is on {0}. This network was given while the settings were locked: choosing it again opens nothing.': 'L’appareil est sur {0}. Ce réseau a été donné pendant que les réglages étaient verrouillés\u00a0: le choisir à nouveau n’ouvre rien.',
+  'The device restarts, and this page opens by itself.': 'L’appareil redémarre, et cette page s’ouvre toute seule.',
   'To open everything again': 'Pour tout rouvrir',
   'Everyone near the device can join “Meter” and open these pages: give this network or the pages a password.': 'Toute personne près de l’appareil peut rejoindre «\u00a0Meter\u00a0» et ouvrir ces pages\u00a0: donne un mot de passe à ce réseau ou aux pages.',
   'The router was not heard any more': 'On n’entendait plus la box',

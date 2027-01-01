@@ -149,9 +149,10 @@ The device protects itself on a network that is not safe:
 - Without a password for the pages, a device that was once on a network of its owner only lets one give
   it a network (`locked` in the state, `403` elsewhere) while it is on none of them: on `Meter`, which comes back
   after a loss, or on an open network that nobody chose. A network given then stays in doubt: on it too,
-  the rest stays locked. The BOOT button held for 5 seconds opens everything and believes these
-  networks. A new device, and one that lives without Wi-Fi, are not locked: give `Meter` or the pages a
-  password there.
+  the rest stays locked. Only one that the owner had already given, with the same password, is not doubted. The BOOT
+  button held for 5 seconds opens everything and believes these networks. A network chosen through the USB cable
+  counts as one of the owner. A new device, and one that lives without Wi-Fi, are not locked: give `Meter` or the
+  pages a password there.
 
 Open pages follow the device through server-sent events on port 81, with the key `live` of the state:
 `state` as in the API, `step` (`photo`, `read` or `null`) during a reading, and `config` when the

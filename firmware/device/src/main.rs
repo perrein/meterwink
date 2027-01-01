@@ -251,7 +251,7 @@ fn run() -> Result<Infallible, Box<dyn Error>> {
         }
         while let Some(asked) = console.asked() {
             used = Instant::now();
-            let response = app.handle(asked.method, asked.path, asked.body.as_bytes());
+            let response = app.handle_at_device(asked.method, asked.path, asked.body.as_bytes());
             console.answer(asked.path, &response);
         }
         app.tick();

@@ -912,6 +912,8 @@ const german: Texts = {
   'The settings are locked': 'Die Einstellungen sind gesperrt',
   'The device is on {0}, a network that you did not choose. Here it can only be given yours.': 'Das Gerät ist mit {0} verbunden, einem Netzwerk, das du nicht gewählt hast. Hier kann man ihm nur deines geben.',
   'The device lost its network and made its own. Here it can only be given one.': 'Das Gerät hat sein Netzwerk verloren und ein eigenes erstellt. Hier kann man ihm nur eines geben.',
+  'The device is on {0}. This network was given while the settings were locked: choosing it again opens nothing.': 'Das Gerät ist mit {0} verbunden. Dieses Netzwerk wurde angegeben, während die Einstellungen gesperrt waren: Es noch einmal zu wählen öffnet nichts.',
+  'The device restarts, and this page opens by itself.': 'Das Gerät startet neu, und diese Seite öffnet sich von selbst.',
   'To open everything again': 'Um alles wieder zu öffnen',
   'Everyone near the device can join “Meter” and open these pages: give this network or the pages a password.': 'Jeder in der Nähe des Geräts kann „Meter“ beitreten und diese Seiten öffnen: Gib diesem Netzwerk oder den Seiten ein Passwort.',
   'The router was not heard any more': 'Der Router war nicht mehr zu hören',

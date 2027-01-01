@@ -160,6 +160,16 @@ impl<B: Board> App<B> {
     pub fn handle(&mut self, method: &str, path: &str, body: &[u8]) -> Response {
         let locked = self.locked();
         self.access().lock(locked);
+        self.answer(method, path, body, locked)
+    }
+
+    /// For who holds the cable of the device, who could as well replace all that is in it: nothing is locked, and a
+    /// network given this way is one of the owner.
+    pub fn handle_at_device(&mut self, method: &str, path: &str, body: &[u8]) -> Response {
+        self.answer(method, path, body, false)
+    }
+
+    fn answer(&mut self, method: &str, path: &str, body: &[u8], locked: bool) -> Response {
         if locked && !super::open_when_locked(method, path) {
             return Response::error(403, "locked", "the device is not on a network of its owner");
         }
@@ -309,12 +319,13 @@ impl<B: Board> App<B> {
                     return Response::error(400, "invalid", "name or password: wrong length");
                 }
                 let mut wifi = self.board.wifi();
+                let doubtful = locked && !wifi.is_sure(&name, &password);
                 if !later {
                     wifi.choose(&name, &password);
                 } else if !wifi.remember(&name, &password) {
                     return Response::error(409, "many_networks", "forget a network first");
                 }
-                if locked {
+                if doubtful {
                     wifi.doubt(&name);
                 }
                 Response::done(self.set_wifi(&wifi, !later))

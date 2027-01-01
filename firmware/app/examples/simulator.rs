@@ -136,7 +136,8 @@ impl Board for Computer {
             wifi: WifiState {
                 alone: self.wifi.alone,
                 own: joined.is_none(),
-                chosen: joined.is_some(),
+                // `stray`: as on an open network that it found by itself.
+                chosen: joined.is_some() && !env::args().any(|argument| argument == "stray"),
                 // `locked`: as after a network was given through the one of the device.
                 trusted: joined.is_some() && !env::args().any(|argument| argument == "locked"),
                 welcome: false,
