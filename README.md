@@ -654,7 +654,7 @@ The firmware and the web interface were written from zero. The models in the fir
 
 | Model | Reads | Origin | Licence |
 | --- | --- | --- | --- |
-| `dig-wink_v1_2` | digits | Our own, Wink Digits, partly from photos under the CC BY 4.0 licence | That of MeterWink |
+| `dig-wink_v1_4` | digits | Our own, Wink Digits, partly from photos under the CC BY 4.0 licence and in the public domain | That of MeterWink |
 | `dig-wink-large_v1_3`, on the ESP32-S3 | digits | Our own too, also from photos in the public domain | That of MeterWink |
 | `dig-mini_23_s1_q`, on the ESP32-CAM | digits | [Nicolas Liaudat](https://github.com/nliaudat/esphome_ai_component) | MIT |
 | `ana-wink_v1_0` | needles | Our own, Wink Needles, partly from photos under the MIT licence | That of MeterWink |

@@ -13,8 +13,8 @@ use zopfli::Format;
 const WEB: &str = "../../web/dist";
 const MODELS: &str = "../../models";
 /// Those that are in the firmware. The small ESP32 has less room.
-const INCLUDED: &[&str] = &["dig-wink_v1_2", "dig-wink-large_v1_3", "ana-wink_v1_0"];
-const INCLUDED_SMALL: &[&str] = &["dig-wink_v1_2", "dig-mini_23_s1_q", "ana-wink_v1_0"];
+const INCLUDED: &[&str] = &["dig-wink_v1_4", "dig-wink-large_v1_3", "ana-wink_v1_0"];
+const INCLUDED_SMALL: &[&str] = &["dig-wink_v1_4", "dig-mini_23_s1_q", "ana-wink_v1_0"];
 
 /// Slower for the firmware, where each kilobyte counts: a few percent smaller, in the same format.
 fn compress(content: &[u8], format: Format) -> Vec<u8> {

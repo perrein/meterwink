@@ -27,8 +27,8 @@ Those of the firmware:
 
 | Model | Reads | Role | Size | Made by | Licence |
 | --- | --- | --- | --- | --- | --- |
-| `dig-wink_v1_2` | digits | The first opinion, and the one that gives the tenths. The fastest | 139 KB | Our own, Wink Digits | That of MeterWink |
-| `dig-wink-large_v1_3` | digits | The second opinion. Learned from many more water meters. Not on the ESP32-CAM | 285 KB | Our own, Wink Digits | That of MeterWink |
+| `dig-wink_v1_4` | digits | The first opinion, and the one that gives the tenths. The fastest | 139 KB | Our own, Wink Digits | That of MeterWink |
+| `dig-wink-large_v1_3` | digits | The second opinion. Twice as large. Not on the ESP32-CAM | 285 KB | Our own, Wink Digits | That of MeterWink |
 | `dig-mobile_16_s1_q` | digits | The second opinion. Reads well even in frames that are not right. Not on the ESP32-CAM | 131 KB | [Nicolas Liaudat](https://github.com/nliaudat/esphome_ai_component) | MIT |
 | `dig-residual_15_s1_q` | digits | The third opinion. Careful: it often says that it does not know. Not on the ESP32-CAM | 102 KB | [Nicolas Liaudat](https://github.com/nliaudat/digit_recognizer) | Apache 2.0 |
 | `dig-mini_23_s1_q` | digits | Only on the ESP32-CAM. Small | 63 KB | [Nicolas Liaudat](https://github.com/nliaudat/esphome_ai_component) | MIT |
@@ -77,29 +77,27 @@ One model looks three times. If the three do not agree, it looks six more times,
 ### What it brings
 
 The best test is a photo that the models never saw. These are the 2,400 photos of water meters that the authors of the
-Dryad set keep aside to test with (12,389 digits), read by the code of the firmware. Left out are 11 digits whose label
-is wrong or that cannot be seen. Our own models helped to place the frames:
+Dryad set keep aside to test with (12,400 digits), read by the code of the firmware. Our own models helped to place the
+frames. No digit is left out, not even those that cannot be seen or whose label is wrong:
 
 | | Wrong | Unreadable |
 | --- | --- | --- |
-| `dig-wink` and `dig-wink-large`, on the ESP32-S3 | 0.15 % | 1.75 % |
-| `dig-wink` and `dig-mini`, on the ESP32-CAM | 0.65 % | 3.53 % |
-| `dig-mobile`, `dig-residual` and `dig-mini`, for comparison | 2.45 % | 5.43 % |
+| `dig-wink` and `dig-wink-large`, on the ESP32-S3 | 0.12 % | 1.11 % |
+| `dig-wink` and `dig-mini`, on the ESP32-CAM | 0.22 % | 1.36 % |
+| `dig-mobile`, `dig-residual` and `dig-mini`, for comparison | 2.26 % | 4.88 % |
 
-`dig-wink-large` learned from other photos of the same set. So here are other meters: 30 of them, for electricity, gas and water, on
-photos taken by people who had something else in mind, each with 18 ways to place the frames (3,024 digits). They were
-only read once the models were chosen:
+Ours learned from other photos of the same set. So here are other meters, on photos taken by people who had something else
+in mind, each with 18 ways to place the frames. First 20 electricity meters (117 digits), which were only read once
+`dig-wink_v1_4` was chosen. Then 40 dials for electricity, gas and water (236 digits), which served to choose the models:
 
-| | Wrong | Unreadable |
-| --- | --- | --- |
-| On the ESP32-S3 | 1.0 % | 1.3 % |
-| On the ESP32-CAM | 1.3 % | 2.4 % |
-| The three others, for comparison | 3.0 % | 3.9 % |
+| | 20 meters: wrong | Unreadable | 40 dials: wrong | Unreadable |
+| --- | --- | --- | --- | --- |
+| On the ESP32-S3 | 0 % | 0 % | 0.6 % | 1.1 % |
+| On the ESP32-CAM | 0.1 % | 0.5 % | 0.5 % | 2.1 % |
+| The three others, for comparison | 0.05 % | 1.4 % | 2.0 % | 4.6 % |
 
-On the ESP32-S3, all the errors are on 4 of the 168 digits, wrong in several ways to place their frame.
-
-On the photos of 69 other meters, which served to choose the models, those of the ESP32-S3 are wrong on 0.08 % of the
-digits and do not read 2.7 %, and those of the ESP32-CAM on 0.31 % and 2.6 %. No model learned from any of these photos.
+On the ESP32-S3, all the errors are on 3 of these 353 digits, wrong in several ways to place their frame. No model learned
+from any of these photos.
 
 The hard ones are a digit half hidden by the edge of its window, or hardly visible behind a dirty or bright glass. A camera that is well placed, with its own lamp, does better than these photos.
 
@@ -122,7 +120,8 @@ that are there twice; 274 of them ran.
 **First round: all of them.** Each one sees each digit once and must answer, without the right to say “unreadable”. We tried
 several ways to give it the colours, and kept the one that suits it best. The digits are 3,000 of the Dryad test, and 533
 of other meters. No model of ours learned from any of them, but 365 of the 533 are on meters that served to choose ours.
-Here are some of the models, with their rank:
+`dig-wink_v1_4` came after this comparison, in January 2027, and took the place of `dig-wink_v1_2`. Here are some of the
+models, with their rank:
 
 | Rank | Model | Author | Size | Right, Dryad | Right, other meters |
 | --- | --- | --- | --- | --- | --- |
@@ -139,8 +138,8 @@ Here are some of the models, with their rank:
 | 100 | `dig-class100_0182` | jomjol | 227 KB | 89.5 % | 91.4 % |
 
 **Second round: the best ones, as a device would use them.** Each one is alone, looks nine times and votes, and may say
-“unreadable”, from the score that suits it best. On all the 12,389 digits of the Dryad test, and on the 168 digits of the
-30 other meters above:
+“unreadable”, from the score that suits it best. On all the 12,389 digits of the Dryad test, and on 168 digits of 30
+other meters:
 
 | Model | Dryad: wrong | Dryad: unreadable | 30 meters: wrong | 30 meters: unreadable |
 | --- | --- | --- | --- | --- |
@@ -164,7 +163,7 @@ once each, and nine times each when they do not agree:
 | Model | One look | 5 clear digits | 5 doubtful digits |
 | --- | --- | --- | --- |
 | **both of ours, as on the ESP32-S3** | **0.08 s** | **0.2 s** | **2.1 s**, measured |
-| `dig-wink_v1_2`, alone | 0.03 s | 0.2 s | 0.7 s |
+| `dig-wink_v1_4`, alone | 0.03 s | 0.2 s | 0.7 s |
 | `dig-wink-large_v1_3`, alone | 0.05 s | 0.5 s | 1.5 s |
 | `dig-recognizer_v3` | 0.02 s | 0.2 s | 0.5 s |
 | `dig-mini_23_s1_q` | 0.03 s | 0.3 s | 0.8 s |
@@ -264,13 +263,14 @@ A model that was added can then be chosen for the digits, for a second or third 
 default models** returns to ours. An ESP32-CAM only has room for the smallest ones.
 
 These can be downloaded. The figures are those of the code of the firmware on the Dryad test, each model alone, with its
-usual settings:
+usual settings. The last three were measured in December 2026, in frames placed a little less well, which costs a model about a
+tenth more errors:
 
 | Name on the device | Author and licence | Size | Wrong | Unreadable |
 | --- | --- | --- | --- | --- |
-| *default on the ESP32-S3, for comparison* | *MeterWink* | | *0.15 %* | *1.75 %* |
-| `dig-recognizer_v16` | nliaudat, MIT | 128 KB | 4.1 % | 3.3 % |
-| `dig-mini_23_s1_q` | nliaudat, MIT | 62 KB | 4.7 % | 4.1 % |
+| *default on the ESP32-S3, for comparison* | *MeterWink* | | *0.12 %* | *1.11 %* |
+| `dig-recognizer_v16` | nliaudat, MIT | 128 KB | 3.6 % | 3.0 % |
+| `dig-mini_23_s1_q` | nliaudat, MIT | 62 KB | 4.5 % | 3.8 % |
 | `dig-recognizer_v3` | nliaudat, MIT | 37 KB | 5.3 % | 4.4 % |
 | `dig-class100_0182_s2_q` | jomjol, private use only | 221 KB | 7.5 % | 4.0 % |
 | `dig-cont_0900_s3_q` | jomjol, private use only | 308 KB | 5.4 % | 6.9 % |

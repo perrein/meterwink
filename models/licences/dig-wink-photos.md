@@ -10,7 +10,7 @@ sell them, if the authors are named and the changes told. The photos themselves 
   [huggingface.co/datasets/S3CUR/badger-55-watermeter](https://huggingface.co/datasets/S3CUR/badger-55-watermeter), file
   `slots.parquet` (29,511,245 bytes).
 
-The large model, since version 1.3, also learned from photos in the public domain
+Since version 1.3, the models also learned from photos in the public domain
 ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)):
 
 - **A comprehensive dataset for word-wheel water meter reading under challenging conditions**, 2026, by Shunyi Zhao, Yibo

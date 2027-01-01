@@ -15,9 +15,8 @@ macro_rules! included {
 }
 
 /// Our own, and the fastest.
-const WINK: &str = "dig-wink_v1_2";
-/// Our own too, with twice as many weights, that learned from many more water meters. The small ESP32 has no room for
-/// it.
+const WINK: &str = "dig-wink_v1_4";
+/// Our own too, with twice as many weights. The small ESP32 has no room for it.
 #[cfg(not(small))]
 const WINK_LARGE: &str = "dig-wink-large_v1_3";
 /// Small, and wrong on other digits than the first one.
@@ -34,7 +33,7 @@ pub const DEFAULT_NEEDLES: &str = "ana-wink_v1_0";
 
 /// All those of the firmware, the default ones first.
 const INCLUDED: &[(&str, &[u8])] = &[
-    included!(WINK, "dig-wink_v1_2"),
+    included!(WINK, "dig-wink_v1_4"),
     #[cfg(not(small))]
     included!(WINK_LARGE, "dig-wink-large_v1_3"),
     #[cfg(small)]

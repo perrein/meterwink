@@ -26,8 +26,8 @@ const PRIVATE = t`for private use only`, UNKNOWN = t`no licence given`;
 
 /** The best ones first. All of them work with this firmware. */
 const CATALOGUE: Entry[] = [
-  { name: 'dig-recognizer_v16', author: 'nliaudat', licence: 'MIT', size: 131144, url: NLIAUDAT('models/digit_recognizer_v16_quantized_integer_quant_uint8.tflite'), result: [4.1, 3.3] },
-  { name: 'dig-mini_23_s1_q', author: 'nliaudat', licence: 'MIT', size: 63144, url: NLIAUDAT('models/digit_recognizer_v23_quantized_integer_quant_uint8.tflite'), result: [4.7, 4.1] },
+  { name: 'dig-recognizer_v16', author: 'nliaudat', licence: 'MIT', size: 131144, url: NLIAUDAT('models/digit_recognizer_v16_quantized_integer_quant_uint8.tflite'), result: [3.6, 3] },
+  { name: 'dig-mini_23_s1_q', author: 'nliaudat', licence: 'MIT', size: 63144, url: NLIAUDAT('models/digit_recognizer_v23_quantized_integer_quant_uint8.tflite'), result: [4.5, 3.8] },
   { name: 'dig-recognizer_v3', author: 'nliaudat', licence: 'MIT', size: 38256, url: NLIAUDAT('models/digit_recognizer_v3_quantized_integer_quant_uint8.tflite'), result: [5.3, 4.4] },
   { name: 'dig-class100_0182_s2_q', author: 'jomjol', licence: PRIVATE, size: 226656, url: JOMJOL('sd-card/config/dig-class100-0182-s2_q.tflite'), result: [7.5, 4] },
   { name: 'dig-cont_0900_s3_q', author: 'jomjol', licence: PRIVATE, size: 315544, url: JOMJOL('sd-card/config/dig-cont_0900_s3_q.tflite'), result: [5.4, 6.9] },
@@ -56,7 +56,7 @@ export function Catalogue() {
   const { digit_models = [], needle_models = [], included_models = [] } = state.value ?? {};
   const large = included_models.some(name => name.startsWith('dig-wink-large')), here = [...digit_models, ...needle_models];
   return <>
-    <p class="soft">{t`The device comes with our own models, the best ones of our comparison for the digits: ${percent(large ? .15 : .65)} wrong and ${percent(large ? 1.75 : 3.53)} not read. You can also try those of other authors: your browser downloads them from GitHub and gives them to the device.`}</p>
+    <p class="soft">{t`The device comes with our own models, the best ones of our comparison for the digits: ${percent(large ? .12 : .22)} wrong and ${percent(large ? 1.11 : 1.36)} not read. You can also try those of other authors: your browser downloads them from GitHub and gives them to the device.`}</p>
     <div>{CATALOGUE.filter(({ name }) => !here.includes(name)).map(entry => {
       const { name, author, licence, size, result } = entry;
       return <Row key={name} label={name} text={<>

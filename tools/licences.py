@@ -157,7 +157,7 @@ def main():
 
     sections = [
         "Licences of MeterWink and of what it contains\n\n"
-        "MeterWink and its own models, Wink Digits v1.2 and v1.3 and Wink Needles v1.0, Copyright 2026 Mathieu Perrein,\n"
+        "MeterWink and its own models, Wink Digits v1.3 and v1.4 and Wink Needles v1.0, Copyright 2026 Mathieu Perrein,\n"
         "are free for noncommercial use under the PolyForm Noncommercial License 1.0.0,\n"
         "<https://polyformproject.org/licenses/noncommercial/1.0.0>. A commercial use needs a commercial licence, to\n"
         "ask the author for.\n\n"

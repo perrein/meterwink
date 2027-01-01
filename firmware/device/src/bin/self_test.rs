@@ -35,7 +35,7 @@ macro_rules! model {
     };
 }
 
-const MODELS: [Model; 3] = [model!("dig-wink_v1_2"), model!("dig-wink-large_v1_3"), model!("ana-wink_v1_0")];
+const MODELS: [Model; 3] = [model!("dig-wink_v1_4"), model!("dig-wink-large_v1_3"), model!("ana-wink_v1_0")];
 
 fn main() {
     esp_idf_svc::sys::link_patches();

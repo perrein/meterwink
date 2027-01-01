@@ -54,7 +54,7 @@ fn moved(pixels: &[u8], degrees: f32, (x, y): (f32, f32), light: f32) -> Vec<u8>
 fn every_model() {
     let pixels = photo();
     for digits in [
-        "dig-wink_v1_2",
+        "dig-wink_v1_4",
         "dig-wink-large_v1_3",
         "dig-mobile_16_s1_q",
         "dig-residual_15_s1_q",

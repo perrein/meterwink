@@ -975,13 +975,13 @@ fn other_models() {
     app.board_mut().full = false;
     assert_eq!(app.handle("PUT", path, content).status, 200);
     let (_, state) = call(&mut app, "GET", "/api/state", json!(null));
-    assert_eq!(state["digit_models"], json!(["dig-wink_v1_2", "dig-wink-large_v1_3", "dig-other"]));
+    assert_eq!(state["digit_models"], json!(["dig-wink_v1_4", "dig-wink-large_v1_3", "dig-other"]));
     assert_eq!(call(&mut app, "PUT", "/api/config", config.clone()).0, 200);
     let (_, last) = call(&mut app, "POST", "/api/read", json!(null));
     let last = &last[0];
     assert_eq!(last["value"], json!(sample::VALUE));
     assert_eq!(app.handle("DELETE", path, b"").status, 409);
-    assert_eq!(app.handle("DELETE", "/api/model/dig-wink_v1_2", b"").status, 404);
+    assert_eq!(app.handle("DELETE", "/api/model/dig-wink_v1_4", b"").status, 404);
     // Alone.
     config["second_digit_model"] = json!("");
     config["third_digit_model"] = json!("");
@@ -997,7 +997,7 @@ fn other_models() {
     let mut app = App::new(&mut bench);
     let (_, config) = call(&mut app, "GET", "/api/config", json!(null));
     let voting = ["digit_model", "second_digit_model", "third_digit_model"].map(|name| &config[name]);
-    assert_eq!(voting, ["dig-wink_v1_2", "dig-wink-large_v1_3", ""]);
+    assert_eq!(voting, ["dig-wink_v1_4", "dig-wink-large_v1_3", ""]);
     assert_eq!(config["values"][0]["digits"].as_array().map(Vec::len), Some(6));
     assert_eq!(app.handle("DELETE", path, b"").status, 404);
     assert_eq!(app.handle("PUT", path, content).status, 200);
