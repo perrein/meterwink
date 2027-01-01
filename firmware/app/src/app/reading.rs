@@ -143,7 +143,7 @@ impl<B: Board> App<B> {
 
     /// Lets pages open while the device is busy, with what it knew before.
     pub(super) fn show_meanwhile(&self, reading: bool) {
-        let mut state = self.state();
+        let mut state = self.state(self.locked());
         state["reading"] = reading.into();
         self.shown.clear();
         self.shown.set("/api/state", JSON, state.to_string().as_bytes());
@@ -337,7 +337,7 @@ impl<B: Board> App<B> {
     /// Until the clock is set, as if the device had started again at once: a change is then only
     /// accepted if it is possible since the start.
     fn now(&self) -> i64 {
-        self.board.time().unwrap_or_else(|| self.started + self.board.uptime() as i64)
+        self.board.time().unwrap_or_else(|| self.started.saturating_add(self.board.uptime() as i64))
     }
 
     /// What the next readings are compared to. A value has none before its first valid reading.

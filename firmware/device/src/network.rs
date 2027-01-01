@@ -61,7 +61,7 @@ pub struct Wifi {
     /// Whether that is only to help someone get in.
     welcome: bool,
     /// The network of the last attempt, and why it failed, 0 if it did not.
-    aimed: String,
+    aimed: Known,
     reason: Arc<AtomicU16>,
     _watch: EspSubscription<'static, System>,
     /// The networks that could not be joined, or were lost.
@@ -71,8 +71,9 @@ pub struct Wifi {
     lost: Option<Instant>,
     tried: Option<Instant>,
     tries: usize,
-    /// The network in use, or the one that was lost.
+    /// The network in use, or the one that was lost, and the password that it accepted.
     name: String,
+    password: String,
     /// Its last signal, in dBm.
     signal: i8,
     /// Whether the Wi-Fi rests.
@@ -133,7 +134,7 @@ impl Wifi {
             joined: false,
             own: false,
             welcome,
-            aimed: String::new(),
+            aimed: Known::default(),
             reason,
             _watch: watch,
             failed: Vec::new(),
@@ -142,6 +143,7 @@ impl Wifi {
             tried: None,
             tries: 0,
             name: String::new(),
+            password: String::new(),
             signal: 0,
             resting: false,
             silent: false,
@@ -338,13 +340,13 @@ impl Wifi {
 
     fn note_refusal(&mut self, reason: u16) {
         if plan::is_refusal(reason) && self.refused.is_none() {
-            self.refused = Some(self.aimed.clone());
+            self.refused = Some(self.aimed.name.clone());
         }
     }
 
     /// The network that the next connection goes to.
     fn aim(&mut self, network: &Known) -> Result<(), EspError> {
-        self.aimed.clone_from(&network.name);
+        self.aimed.clone_from(network);
         self.reason.store(0, Ordering::Relaxed);
         let client = credentials(network);
         let configuration =
@@ -367,6 +369,8 @@ impl Wifi {
     fn create(&mut self) -> Result<(), EspError> {
         info!("creating the network {NAME}");
         self.own = true;
+        // The settings of the Wi-Fi cannot change while a connection is in progress.
+        let _ = self.wifi.wifi_mut().disconnect();
         // The client side is needed to search for networks.
         self.aim(&self.config.known.first().cloned().unwrap_or_default())?;
         self.wifi.start()?;
@@ -404,6 +408,16 @@ impl Wifi {
         if name != self.name {
             // The one that the user prefers is searched some time after this one is joined, not at once.
             (self.link, self.searches, self.searched) = (plan::Link::default(), 0, Instant::now());
+        }
+        self.refused.take_if(|refused| *refused == name);
+        if self.aimed.name == name {
+            self.password.clone_from(&self.aimed.password);
+            let mut config = self.config.clone();
+            if config.note_joined(&name, &self.password)
+                && let Err(e) = self.set_config(&config)
+            {
+                warn!("network: {e}");
+            }
         }
         (self.name, self.signal) = (name, signal);
         if self.health.is_judged(&self.name) {
@@ -457,7 +471,8 @@ impl Wifi {
             reached: !self.joined && self.is_reached().unwrap_or(false),
             // The fixed address belongs to the preferred network: only a restart gives another one.
             others: self.config.known.len() > 1 && self.fixed.is_none(),
-            second: self.config.known.iter().skip(1).any(|known| known.name == self.name),
+            second: self.config.known.first().is_some_and(|first| first.name != self.name)
+                && self.config.knows(&self.name),
             searches: self.searches,
         };
         match plan::step(&sight) {
@@ -469,7 +484,9 @@ impl Wifi {
                 self.joined = false;
                 (self.tried, self.tries) = (None, 0);
                 if let Err(e) = self.create() {
-                    warn!("network: {e}");
+                    // Nobody could reach the device any more.
+                    warn!("network: {e}, restarting");
+                    return true;
                 }
             }
             Step::EndWelcome => {
@@ -536,13 +553,13 @@ impl Wifi {
         if !plan::joins_again(self.tries, since, failed) {
             return;
         }
-        if failed && self.aimed == self.name {
+        if failed && self.aimed.name == self.name {
             // What the lost network says now: when it is only away, it is soon worth going back to it.
             let name = self.name.clone();
             self.note_failure(&name, reason);
         }
         self.tries += 1;
-        let next = others.then(|| self.next_instead()).flatten();
+        let next = others.then(|| self.next_instead(reason)).flatten();
         self.tried = Some(Instant::now());
         self.reason.store(0, Ordering::Relaxed);
         if let Some(next) = next
@@ -557,15 +574,16 @@ impl Wifi {
         let _ = self.wifi.wifi_mut().connect();
     }
 
-    /// The network of this turn, among those that are there.
-    fn next_instead(&mut self) -> Option<Known> {
+    /// The network of this turn, among those that are there. `reason`: why the last one was not joined.
+    fn next_instead(&mut self, reason: u16) -> Option<Known> {
         // The search fails while a connection is in progress.
         let _ = self.wifi.wifi_mut().disconnect();
         let seen = self.search().unwrap_or_default();
         let networks = plan::instead(&self.config, &seen, &self.name);
         self.turn += 1;
         let next = plan::of_turn(&networks, self.turn - 1).cloned()?;
-        info!("joining {}, {} networks in reach", next.name, seen.len());
+        let (last, why) = (&self.aimed.name, plan::explain(reason));
+        info!("joining {}, {} networks in reach ({last}: {why})", next.name, seen.len());
         Some(next)
     }
 
@@ -817,11 +835,15 @@ impl Wifi {
             Some(joined) => Some(joined.ssid.as_str()),
             None => self.joined.then_some(self.name.as_str()),
         };
+        let trusted = |name: &str| {
+            let password = if name == self.name { &self.password } else { &self.aimed.password };
+            self.config.trusts(name, password)
+        };
         WifiState {
             alone: self.config.alone,
             own: self.own,
             chosen: joined.is_some_and(|name| self.config.knows(name)),
-            trusted: joined.is_some_and(|name| self.config.trusts(name)),
+            trusted: joined.is_some_and(trusted),
             welcome: self.welcome,
             refused: self.refused.clone().filter(|name| self.config.knows(name)),
             nowhere: self.config.nowhere.clone(),

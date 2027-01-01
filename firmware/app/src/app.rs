@@ -249,7 +249,7 @@ impl<B: Board> App<B> {
             Light::Off
         });
         if let Some(live) = self.live() {
-            live.send("state", &self.state().to_string());
+            live.send("state", &self.state(self.locked()).to_string());
         }
     }
 

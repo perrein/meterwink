@@ -188,7 +188,12 @@ fn answer(
     }
     let mut body = vec![0; length];
     let mut read = 0;
+    let start = Instant::now();
     while read < length {
+        // All other pages wait meanwhile.
+        if start.elapsed() > PATIENCE {
+            return Ok(Response::error(408, "invalid", "the request takes too long"));
+        }
         match request.read(&mut body[read..])? {
             0 => return Ok(Response::error(400, "invalid", "incomplete request")),
             count => read += count,

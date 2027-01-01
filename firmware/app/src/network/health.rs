@@ -219,7 +219,10 @@ impl Health {
     /// How many there were in the last 24 hours.
     pub fn recent(&self, now: Now) -> usize {
         let Some(time) = now.time else { return 0 };
-        self.troubles.iter().filter(|trouble| trouble.time.is_some_and(|then| time - then < DAY)).count()
+        self.troubles
+            .iter()
+            .filter(|trouble| trouble.time.is_some_and(|then| time.saturating_sub(then) < DAY))
+            .count()
     }
 
     fn present(&mut self) -> Option<&mut Trouble> {
@@ -271,7 +274,7 @@ impl Health {
     /// The first start after a trouble that did not end otherwise.
     pub fn restarted(&mut self, now: Now) {
         let Some(trouble) = self.present() else { return };
-        let since = trouble.time.zip(now.time).map(|(then, time)| time - then);
+        let since = trouble.time.zip(now.time).map(|(then, time)| time.saturating_sub(then));
         let seconds = since.and_then(|seconds| u64::try_from(seconds).ok());
         trouble.seconds = seconds;
         trouble.cure = Some(Cure::Restart);
@@ -340,7 +343,9 @@ impl Health {
             if router.since == 0 || time < router.since {
                 router.since = time;
                 self.changed = true;
-            } else if time - router.since > DAYS * DAY * i64::from(router.times.clamp(1, LONGEST)) {
+            } else if time.saturating_sub(router.since)
+                > DAYS * DAY * i64::from(router.times.clamp(1, LONGEST))
+            {
                 info!("the wifi may rest again on {network}, to see");
                 // Only `times` still counts.
                 router.since = FORGOTTEN;

@@ -1,7 +1,7 @@
 //! The web API. The README has the list.
 
 use serde::Serialize;
-use serde_json::{Value as Json, json};
+use serde_json::{Map, Value as Json, json};
 
 use crate::board::memory::outside;
 use crate::board::report;
@@ -174,7 +174,7 @@ impl<B: Board> App<B> {
             return Response::error(403, "locked", "the device is not on a network of its owner");
         }
         match (method, path) {
-            ("GET", "/api/state") => Response::json(&self.state()),
+            ("GET", "/api/state") => Response::json(&self.state(locked)),
 
             ("GET", "/api/config") => Response::json(&self.config.without_secrets()),
             ("PUT", "/api/config") => with(body, |mut config: Config| {
@@ -319,22 +319,25 @@ impl<B: Board> App<B> {
                     return Response::error(400, "invalid", "name or password: wrong length");
                 }
                 let mut wifi = self.board.wifi();
-                let doubtful = locked && !wifi.is_sure(&name, &password);
-                if !later {
+                let kept = if locked && !wifi.is_sure(&name, &password) {
+                    wifi.suggest(&name, &password)
+                } else if later {
+                    wifi.remember(&name, &password)
+                } else {
                     wifi.choose(&name, &password);
-                } else if !wifi.remember(&name, &password) {
+                    true
+                };
+                if !kept {
                     return Response::error(409, "many_networks", "forget a network first");
-                }
-                if doubtful {
-                    wifi.doubt(&name);
                 }
                 Response::done(self.set_wifi(&wifi, !later))
             }),
             ("GET", "/api/wifi") => {
-                let WifiConfig { known, alone, open, password, .. } = self.board.wifi();
-                let known: Vec<_> = known.into_iter().map(|known| known.name).collect();
+                let wifi = self.board.wifi();
+                let WifiConfig { alone, open, ref password, .. } = wifi;
+                let secured = !password.is_empty();
                 Response::json(
-                    &json!({ "known": known, "alone": alone, "open": open, "secured": !password.is_empty() }),
+                    &json!({ "known": wifi.names(), "alone": alone, "open": open, "secured": secured }),
                 )
             }
             ("PUT", "/api/wifi") => with(body, |WifiForm { known, alone, open, password }| {
@@ -343,8 +346,7 @@ impl<B: Board> App<B> {
                 if let Err(e) = check_password(&password) {
                     return Response::error(400, "invalid", &e);
                 }
-                let find = |name: &String| before.known.iter().find(|known| known.name == *name).cloned();
-                let known = known.iter().filter_map(find).collect();
+                let known = before.named(&known);
                 let wifi = WifiConfig { known, alone, open, password, ..before.clone() };
                 // The network joined must not go away for a change that can wait.
                 let restart = (wifi.alone, &wifi.password) != (before.alone, &before.password);
@@ -355,7 +357,8 @@ impl<B: Board> App<B> {
                 if !(FIRST_TIME..LAST_TIME).contains(&time) {
                     return Response::error(400, "invalid", "time: in the past, or too far");
                 }
-                if self.board.time().is_some() && self.board.state().network.is_some() {
+                // While the settings are locked, a clock that is right stays so.
+                if self.board.time().is_some() && (locked || self.board.state().network.is_some()) {
                     return Response::error(409, "invalid", "the clock is set already");
                 }
                 Response::done(self.board.set_time(time))
@@ -400,7 +403,10 @@ impl<B: Board> App<B> {
         }
     }
 
-    pub(crate) fn state(&self) -> serde_json::Value {
+    /// `hidden`: what the meter shows stays unsaid, as does the key of what happens. Whoever is near the device could
+    /// see whether someone is at home.
+    pub(crate) fn state(&self, hidden: bool) -> serde_json::Value {
+        let (previous, last) = if hidden { (Map::new(), &[][..]) } else { (self.previous(), &self.last[..]) };
         json!({
             "version": VERSION,
             "time": self.board.time(),
@@ -408,8 +414,8 @@ impl<B: Board> App<B> {
             "configured": self.config.has_regions(),
             "reading": false,
             "next_reading": self.idle(),
-            "previous": self.previous(),
-            "last": self.last,
+            "previous": previous,
+            "last": last,
             "mqtt": self.link,
             "influx": self.influx,
             "webhook": self.webhook,
@@ -419,7 +425,7 @@ impl<B: Board> App<B> {
             "free_pins": self.board.free_pins(),
             "boards": self.board.boards(),
             "pins": self.pin_states(),
-            "live": self.live_key(),
+            "live": self.live_key().filter(|_| !hidden),
             "steps": self.steps,
             "steps_speed": self.steps_speed,
             "reference": self.reference,

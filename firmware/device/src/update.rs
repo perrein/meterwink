@@ -29,6 +29,8 @@ pub fn is_running() -> bool {
 
 /// Smaller files cannot be a firmware.
 const SMALLEST: usize = 256 * 1024;
+/// No reading starts meanwhile, nor does any page open: a network this slow must wait for a better day.
+const LONGEST: Duration = Duration::from_secs(900);
 
 /// Writes `length` bytes given by `read`, which returns how many it put in its argument. A firmware that the
 /// device fetched by itself must have the `signature` of the project. One that its owner gave in the pages has
@@ -60,7 +62,11 @@ fn write(
     let mut part = vec![0; 4096];
     let mut done = 0;
     let mut digest = Digest::new();
+    let start = Instant::now();
     while done < length {
+        if start.elapsed() > LONGEST {
+            return Err("the network is too slow".into());
+        }
         let wanted = part.len().min(length - done);
         let count = read(&mut part[..wanted])?;
         if count == 0 {
@@ -138,17 +144,10 @@ fn fetch(url: &str) -> Result<Vec<u8>, String> {
     }
 }
 
-/// No reading starts meanwhile: a network this slow must wait for a better day.
-const LONGEST: Duration = Duration::from_secs(900);
-
 fn fetch_firmware(url: &str, signature: &[u8], news: &Sender<Fetched>) -> Result<(), String> {
     let (mut answer, length) = http::get(url)?;
     let (mut done, mut told) = (0, 0);
-    let start = Instant::now();
     install(length, Some(signature), |part| {
-        if start.elapsed() > LONGEST {
-            return Err("the network is too slow".into());
-        }
         let count = answer.read(part).map_err(|e| e.to_string())?;
         done += count;
         let percent = (done * 100 / length) as u8;

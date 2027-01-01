@@ -714,6 +714,15 @@ fn sends_to_other_services() {
 /// A device that was set up, has no password and is on no network of its owner only lets one give it a network:
 /// whoever reaches it may just be near it.
 #[test]
+fn a_stored_time_that_makes_no_sense_stops_nothing() {
+    let previous = json!([{"id": "main", "value": 12.5, "time": i64::MAX}]).to_string().into_bytes();
+    let files = BTreeMap::from([("previous.json".to_string(), previous)]);
+    let mut bench = Bench { files, no_clock: true, uptime: 100, ..Bench::default() };
+    let mut app = App::new(&mut bench);
+    assert_eq!(call(&mut app, "PUT", "/api/value", json!({"value": 13})).0, 200);
+}
+
+#[test]
 fn locked_away_from_the_networks_of_the_owner() {
     let mut bench = Bench { stray: true, ..Bench::default() };
     let mut app = App::new(&mut bench);
@@ -778,7 +787,7 @@ fn locked_away_from_the_networks_of_the_owner() {
     for later in [false, true] {
         let same = json!({"name": "home", "password": "of my wifi", "later": later});
         assert_eq!(call(&mut app, "PUT", "/api/network", same).0, 200);
-        assert!(app.board_mut().wifi.trusts("home"), "{later}");
+        assert!(app.board_mut().wifi.trusts("home", "of my wifi"), "{later}");
     }
 
     // A network can be given, but it does not open the settings: the neighbour could give one too.
@@ -786,26 +795,37 @@ fn locked_away_from_the_networks_of_the_owner() {
     assert_eq!(call(&mut app, "PUT", "/api/network", other).0, 200);
     let again = json!({"name": "home", "password": "another one", "later": true});
     assert_eq!(call(&mut app, "PUT", "/api/network", again).0, 200);
-    let known = app.board_mut().wifi.known.clone();
+    // The one of the owner stays as it was, and first: its router may come back.
+    let known = app.board_mut().wifi.clone();
     assert_eq!(
-        known.iter().map(|k| (k.name.as_str(), k.unproven)).collect::<Vec<_>>(),
-        [("new router", true), ("home", true)]
+        known.known.iter().map(|k| (k.name.as_str(), k.unproven)).collect::<Vec<_>>(),
+        [("home", false), ("home", true), ("new router", true)]
     );
+    assert_eq!(known.known[0].password, "of my wifi");
+    assert_eq!(call(&mut app, "GET", "/api/wifi", json!(null)).1["known"], json!(["home", "new router"]));
     // Once there, the device works, and stays locked.
-    let on = |name: &str| WifiState {
-        trusted: known.iter().any(|k| k.name == name && !k.unproven),
-        ..WifiState::default()
+    let locks = |name: &str, password: &str| {
+        known.locks(&WifiState { trusted: known.trusts(name, password), ..WifiState::default() })
     };
-    assert!(app.board_mut().wifi.locks(&on("new router")));
+    assert!(locks("new router", "its password") && locks("home", "another one"));
+    assert!(!locks("home", "of my wifi"));
     // Nor does giving it again.
     let other = json!({"name": "new router", "password": "its password"});
     assert_eq!(call(&mut app, "PUT", "/api/network", other.clone()).0, 200);
-    assert!(!app.board_mut().wifi.trusts("new router"));
+    assert!(!app.board_mut().wifi.trusts("new router", "its password"));
+
+    // Whoever is near learns nothing about the meter, and does not change a clock that is right.
+    let (_, state) = call(&mut app, "GET", "/api/state", json!(null));
+    assert_eq!((&state["last"], &state["previous"], &state["live"]), (&json!([]), &json!({}), &json!(null)));
+    assert_eq!(call(&mut app, "PUT", "/api/time", json!({"time": 4_000_000_000_i64})).0, 409);
+    app.board_mut().offline = true;
+    assert_eq!(call(&mut app, "PUT", "/api/time", json!({"time": 4_000_000_000_i64})).0, 409);
+    app.board_mut().offline = false;
 
     // Who holds the cable of the device is its owner. The others stay locked out meanwhile.
     let given = app.handle_at_device("PUT", "/api/network", other.to_string().as_bytes());
     assert_eq!(given.status, 200);
-    assert!(app.board_mut().wifi.trusts("new router") && locked(&mut app));
+    assert!(app.board_mut().wifi.trusts("new router", "its password") && locked(&mut app));
     assert_eq!(app.handle_at_device("GET", "/api/config", b"").status, 200);
     assert!(app.access().is_locked());
 

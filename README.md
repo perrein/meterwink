@@ -146,10 +146,12 @@ The device protects itself on a network that is not safe:
   pages, every name is accepted.
 - After 5 wrong passwords, all are refused for 30 seconds, with `429`.
 - Every answer forbids showing the pages inside another site, and loading scripts from elsewhere.
-- Without a password for the pages, a device that was once on a network of its owner only lets one give
-  it a network (`locked` in the state, `403` elsewhere) while it is on none of them: on `Meter`, which comes back
-  after a loss, or on an open network that nobody chose. A network given then stays in doubt: on it too,
-  the rest stays locked. Only one that the owner had already given, with the same password, is not doubted. The BOOT
+- Without a password for the pages, a device that was once on a network of its owner only lets one give it a network
+  (`locked` in the state, `403` elsewhere) while it is on none of them: on `Meter`, which comes back after a loss, or
+  on an open network that nobody chose. A network given then stays in doubt: on it too, the rest stays locked. It
+  comes after those of the owner and never replaces them, not even one with the same name and another password: the
+  device tries both, and keeps the one that works. Only one that the owner had already given, with the same password,
+  is not doubted. Meanwhile the state leaves out what the meter shows, and the clock cannot be changed. The BOOT
   button held for 5 seconds opens everything and believes these networks. A network chosen through the USB cable
   counts as one of the owner. A new device, and one that lives without Wi-Fi, are not locked: give `Meter` or the
   pages a password there.
@@ -360,10 +362,12 @@ then set by the phones that open the pages: after a power cut, the readings have
 
 | After | What the device does |
 |---|---|
-| at once, then 2, 5, 10 and every 15 seconds | joins the same network again |
+| at once, then after 2 seconds and every 5 seconds | joins the same network again |
 | 30 seconds | also tries the other known networks that are there, in turn, without a restart |
-| 2 minutes | creates `Meter`, and keeps trying |
-| 30 minutes without anything | restarts |
+| 2 minutes | restarts, which also cures a Wi-Fi that hangs. If no network is there then, creates `Meter` and keeps trying |
+| every 30 minutes without anything | restarts |
+
+Nothing restarts while someone uses the pages on `Meter`. The log tells why each network was not joined.
 
 A network can also look joined and carry nothing. So the device asks the router for a sign of life every 30 seconds, and
 every 2 seconds once it was silent. After two silences the Wi-Fi stops resting, after four the network is joined again,

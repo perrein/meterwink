@@ -118,16 +118,63 @@ impl WifiConfig {
 
     /// Keeps a network for later, after the others, without leaving the one in use. `false` without room for it.
     pub fn remember(&mut self, name: &str, password: &str) -> bool {
+        self.known.retain(|known| known.name != name || !known.unproven);
         if let Some(known) = self.known.iter_mut().find(|known| known.name == name) {
             known.password = password.into();
-            known.unproven = false;
         } else if self.known.len() < MOST {
-            self.known.push(Known { name: name.into(), password: password.into(), unproven: false });
+            // Before those in doubt.
+            let place = self.known.iter().position(|known| known.unproven).unwrap_or(self.known.len());
+            self.known.insert(place, Known { name: name.into(), password: password.into(), unproven: false });
         } else {
             return false;
         }
         self.nowhere.retain(|other| other != name);
         true
+    }
+
+    /// Keeps a network given while the settings were locked, maybe by someone else who was near the device. It never
+    /// takes the place of one of the owner, which can come back at any time: neither its rank, nor its password. The
+    /// same name can then be there twice. `false` without room for it.
+    pub fn suggest(&mut self, name: &str, password: &str) -> bool {
+        self.known.retain(|known| known.name != name || !known.unproven);
+        if self.known.len() >= MOST {
+            let Some(last) = self.known.iter().rposition(|known| known.unproven) else { return false };
+            self.known.remove(last);
+        }
+        let place = self.known.iter().rposition(|known| !known.unproven).map_or(0, |last| last + 1);
+        self.known.insert(place, Known { name: name.into(), password: password.into(), unproven: true });
+        self.nowhere.retain(|other| other != name);
+        true
+    }
+
+    /// This network was joined: if it is one of the owner, any other password kept for it is wrong. Returns whether
+    /// there was one.
+    pub fn note_joined(&mut self, name: &str, password: &str) -> bool {
+        let before = self.known.len();
+        if self.is_sure(name, password) {
+            self.known.retain(|known| known.name != name || known.password == password);
+        }
+        self.known.len() != before
+    }
+
+    /// The names, each once.
+    pub fn names(&self) -> Vec<String> {
+        let mut names: Vec<String> = Vec::new();
+        for known in &self.known {
+            if !names.contains(&known.name) {
+                names.push(known.name.clone());
+            }
+        }
+        names
+    }
+
+    /// Those with these names, in this order. A name can come twice, with another password.
+    pub fn named(&self, names: &[String]) -> Vec<Known> {
+        let (mut left, mut found) = (self.known.clone(), Vec::new());
+        for name in names {
+            found.extend(left.extract_if(.., |known| known.name == *name));
+        }
+        found
     }
 
     /// Remembers whether a network that nobody chose led to the Internet. Tells if this is new.
@@ -180,20 +227,17 @@ impl WifiConfig {
         self.known.iter().any(|known| known.name == name)
     }
 
-    /// Whether the user chose this network with the settings open.
-    pub fn trusts(&self, name: &str) -> bool {
-        self.known.iter().any(|known| known.name == name && !known.unproven)
+    /// Whether the user chose this network with the settings open. `password`: the one that it accepted.
+    pub fn trusts(&self, name: &str, password: &str) -> bool {
+        let mut same = self.known.iter().filter(|known| known.name == name);
+        same.clone().any(|known| !known.unproven)
+            && !same.any(|known| known.unproven && known.password == password)
     }
 
     /// Whether the user gave just this with the settings open. Hearing it again teaches nothing new: it must not
     /// bring a doubt, or the owner who chooses the network in use again would lock themselves out for good.
     pub fn is_sure(&self, name: &str, password: &str) -> bool {
         self.known.iter().any(|known| known.name == name && known.password == password && !known.unproven)
-    }
-
-    /// This network was given while the settings were locked.
-    pub fn doubt(&mut self, name: &str) {
-        self.known.iter_mut().filter(|known| known.name == name).for_each(|known| known.unproven = true);
     }
 
     /// Someone at the device itself says that all of them are right.
@@ -254,6 +298,66 @@ mod tests {
         assert!(!config.remember("one too many", ""));
         assert!(config.remember("home", "changed"));
         assert_eq!(config.known.len(), MOST);
+    }
+
+    #[test]
+    fn what_a_stranger_gives_never_replaces_a_network_of_the_owner() {
+        let mut config = WifiConfig::default();
+        assert!(config.remember("home", "right") && config.remember("work", "right"));
+        // Or the owner, who typed it wrong: the right one must still be there once the router is back.
+        assert!(config.suggest("home", "wrong"));
+        assert!(config.suggest("cafe", ""));
+        let all = |config: &WifiConfig| {
+            config.known.iter().map(|k| (k.name.clone(), k.password.clone(), k.unproven)).collect::<Vec<_>>()
+        };
+        let known = |name: &str, password: &str, unproven| (name.to_string(), password.to_string(), unproven);
+        assert_eq!(
+            all(&config),
+            [
+                known("home", "right", false),
+                known("work", "right", false),
+                known("cafe", "", true),
+                known("home", "wrong", true)
+            ]
+        );
+        assert_eq!(config.names(), ["home", "work", "cafe"]);
+        assert!(config.trusts("home", "right") && !config.trusts("home", "wrong"));
+        assert!(!config.trusts("cafe", "") && !config.trusts("other", ""));
+        // Typed again: once is enough.
+        assert!(config.suggest("home", "new"));
+        assert_eq!(config.known.iter().filter(|known| known.name == "home").count(), 2);
+
+        let named = config.named(&["cafe", "home", "home", "gone"].map(String::from));
+        assert_eq!(named.iter().map(|k| k.password.as_str()).collect::<Vec<_>>(), ["", "right", "new"]);
+
+        // The password that works stays alone, unless it is the one in doubt.
+        assert!(!config.note_joined("home", "new"));
+        assert!(config.note_joined("home", "right"));
+        assert!(!config.note_joined("home", "right"));
+        assert_eq!(config.names(), ["home", "work", "cafe"]);
+        assert_eq!(config.known.len(), 3);
+
+        // The router has a new password: with the button, the owner says that it is right.
+        config.suggest("home", "new");
+        config.prove();
+        assert!(config.trusts("home", "new") && config.note_joined("home", "new"));
+        assert_eq!(config.known.iter().filter(|known| known.name == "home").count(), 1);
+
+        // However many are given, those of the owner stay, and stay first.
+        for i in 0..30 {
+            assert!(config.suggest(&i.to_string(), ""));
+        }
+        assert_eq!(config.known.len(), MOST);
+        assert!(config.known.iter().take(3).all(|known| !known.unproven));
+        assert_eq!(config.known[3].name, "29");
+        config.known.pop();
+        assert!(config.remember("cellar", "right"));
+        assert_eq!(config.known[3].name, "cellar");
+        config.prove();
+        assert!(!config.suggest("one too many", ""));
+        // The owner takes back the room.
+        config.choose("home", "changed");
+        assert_eq!((config.known.len(), config.known[0].password.as_str()), (MOST, "changed"));
     }
 
     #[test]

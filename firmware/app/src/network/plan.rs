@@ -8,8 +8,8 @@ use super::wifi::{Known, WifiConfig};
 use crate::Network;
 
 /// How long to wait after each failure to join a network that was just lost, in seconds: most come back at once.
-/// Then the last one again and again.
-const WAITS: [u64; 5] = [0, 2, 5, 10, 15];
+/// Then the last one again and again, as this only lasts until [`GIVE_UP`].
+const WAITS: [u64; 3] = [0, 2, 5];
 /// How long the router has to accept the device and to give it an address.
 pub const PATIENCE: Duration = Duration::from_secs(15);
 /// After this time without the network that was lost, the others of the user have their turn too.
@@ -20,7 +20,8 @@ pub const JOIN_EVERY: Duration = Duration::from_secs(20);
 /// The same while a phone is on the network of the device: trying can cut it off. But a phone that joins
 /// it by itself must not keep the device away from the others.
 pub const JOIN_SELDOM: Duration = Duration::from_secs(120);
-/// After this time without the network joined, the device creates its own and looks for others.
+/// After this time without the network joined, the device restarts: this also cures a Wi-Fi that hangs. If no network
+/// is there then, it creates its own and goes on looking.
 pub const GIVE_UP: Duration = Duration::from_secs(120);
 /// How long a network that just failed is left alone, once another one is joined. Shorter when it was only not there.
 pub const FORGIVE: Duration = Duration::from_secs(3600);
@@ -101,7 +102,7 @@ pub enum Step {
     JoinAgain,
     /// It is still not there: it and the others of the user, in turn.
     JoinOther,
-    /// It does not come back: the network of the device, next to the search of the others.
+    /// It does not come back, and someone uses the pages on the network of the device: no restart under their feet.
     MakeOwn,
     /// Nobody needs the network of the device any more: a restart removes it.
     EndWelcome,
@@ -129,6 +130,7 @@ pub fn step(sight: &Sight) -> Step {
     } else if sight.joined {
         if !sight.connected {
             match sight.lost {
+                lost if lost >= GIVE_UP && quiet > QUIET => Step::Restart { back: false },
                 lost if lost >= GIVE_UP => Step::MakeOwn,
                 lost if lost >= ALONE && sight.others => Step::JoinOther,
                 _ => Step::JoinAgain,
@@ -197,9 +199,9 @@ pub fn tries_every(guests: usize, knows_some: bool) -> Option<Duration> {
 
 /// At start, the networks of the user to try after the preferred one, the best first.
 pub fn others(config: &WifiConfig, seen: &[Network]) -> Vec<Known> {
-    let first = config.known.first().map(|first| first.name.as_str());
     let mut others = config.candidates(seen);
-    others.retain(|other| Some(other.name.as_str()) != first && config.knows(&other.name));
+    // The same name can be there twice, with another password.
+    others.retain(|other| Some(other) != config.known.first() && config.knows(&other.name));
     others
 }
 
@@ -520,18 +522,21 @@ mod tests {
     }
 
     #[test]
-    fn a_lost_network_is_joined_again_then_the_device_makes_its_own() {
+    fn a_lost_network_is_joined_again_then_the_device_restarts() {
         let lost = |after| step(&Sight { connected: false, lost: seconds(after), ..at_home() });
         assert_eq!(lost(0), Step::JoinAgain);
         assert_eq!(lost(119), Step::JoinAgain);
-        assert_eq!(lost(120), Step::MakeOwn);
+        assert_eq!(lost(120), Step::Restart { back: false });
         // The others of the user do not wait that long.
         let lost = |after| step(&Sight { connected: false, others: true, lost: seconds(after), ..at_home() });
         assert_eq!(lost(29), Step::JoinAgain);
         assert_eq!(lost(30), Step::JoinOther);
-        assert_eq!(lost(120), Step::MakeOwn);
+        assert_eq!(lost(120), Step::Restart { back: false });
         // Even while someone uses the pages: they are out of reach anyway.
         assert_eq!(step(&Sight { connected: false, quiet: seconds(0), ..at_home() }), Step::JoinAgain);
+        // Unless they are on the network of the device, which was still there: it stays.
+        let used = Sight { connected: false, own: true, lost: seconds(120), quiet: seconds(60), ..at_home() };
+        assert_eq!(step(&used), Step::MakeOwn);
     }
 
     #[test]
@@ -540,7 +545,7 @@ mod tests {
         // While the Wi-Fi is busy with it, it is left alone.
         assert!(!joins_again(1, seconds(14), false));
         assert!(joins_again(1, seconds(15), false));
-        for (tries, wait) in [(1, 2), (2, 5), (3, 10), (4, 15), (9, 15)] {
+        for (tries, wait) in [(1, 2), (2, 5), (3, 5), (30, 5)] {
             assert!(!joins_again(tries, seconds(wait - 1), true), "{tries}");
             assert!(joins_again(tries, seconds(wait), true), "{tries}");
         }
@@ -662,6 +667,12 @@ mod tests {
         let around = [seen("far", -85, true), seen("work", -60, true), seen("home", -50, true)];
         // Those in reach, then the weak ones, then those that are not seen: they may be hidden.
         assert_eq!(names(&others(&config, &around)), ["work", "far", "hidden"]);
+        // Given while the settings were locked: the one of the owner first, then the same with its other password.
+        let mut doubted = config.clone();
+        doubted.suggest("home", "another password");
+        let after = others(&doubted, &around);
+        assert_eq!(names(&after), ["work", "home", "far", "hidden"]);
+        assert_eq!(after[1].password, "another password");
         // Never an open one in between, even if the user accepts them.
         let open = WifiConfig { open: true, ..config };
         assert_eq!(
