@@ -1,28 +1,24 @@
 ## What is new
 
-**In short:** a new model reads the digits better, above all on the ESP32-CAM, and choosing your own Wi-Fi network again can no longer lock you out of the settings. Your settings, your history and your networks stay as they are.
+**In short:** the device comes back sooner after a Wi-Fi cut, and a typing mistake on a locked device no longer erases your Wi-Fi password. Your settings, your history and your networks stay as they are.
 
-### Digits that are read better
+### After a Wi-Fi cut
 
-- **Wink Digits v1.4** takes the place of v1.2, as the first of the two models that read each digit. It also learned from thousands of photos of real water meters, and from images without any digit.
-- **Fewer digits left unread, and fewer wrong ones.** On 12,400 digits of water meters kept aside for the test:
+- **Tried more often:** the device tries your network again every 5 seconds, where it waited up to 15.
+- **Never stuck:** after 2 minutes without a network, the device restarts, which also cures a Wi-Fi that hangs. If none of your networks is there then, it creates `Meter`. Before, `Meter` could fail to appear.
+- **Easier to understand:** the log tells why each network was not joined, such as a password refused or a network not found.
 
-| Board | Wrong, before | Wrong, now | Not read, before | Not read, now |
-|---|---|---|---|---|
-| ESP32-S3 | 16 | 15 | 190 | 138 |
-| ESP32-CAM | 61 | 27 | 375 | 169 |
+### While the settings are locked
 
-- **Fewer false digits.** An edge, a stain or a badly placed frame is less often taken for a digit.
-- The firmware keeps its size, and a reading takes as long as before.
+- **Your networks stay.** A network given on a locked device comes after yours, and never replaces one. If it has the same name and another password, the device tries both and keeps the one that works. Before, a password typed wrong took the place of the right one.
+- **Nothing about your use is shown.** Someone near the device no longer sees the value of the meter, and cannot change a clock that is right.
 
-**Nothing to do:** a device that uses v1.2 takes v1.4 by itself at the update. The models that you chose yourself stay. To use the new one on a device without v1.2, open the Device page, "Meter and values", "Advanced settings", "Other models", then "Back to the default models".
+### Also corrected
 
-### Corrected
+- "Refuses the password" goes away once the network accepts the device.
+- A file or a request that arrives too slowly no longer keeps the pages waiting without end.
 
-- While the settings were locked, choosing the network in use again could keep you locked out for good. It no longer does.
-- A Wi-Fi cut of a moment no longer makes the device believe that it left your network.
-- A network given through the USB cable counts as one of yours.
-- The page of a locked device now tells why choosing the same network again opens nothing, and leaves that network out of the list.
+**Nothing to do** after the update.
 
 ## Installing
 
