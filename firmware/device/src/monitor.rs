@@ -3,9 +3,8 @@
 #![allow(unsafe_code)]
 
 use std::ffi::CStr;
-use std::sync::Arc;
-#[cfg(esp32s3)]
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 #[cfg(esp32s3)]
 use esp_idf_svc::hal::temp_sensor::{TempSensor, TempSensorConfig, TempSensorDriver};
@@ -14,6 +13,10 @@ use esp_idf_svc::sys::{
     heap_caps_get_largest_free_block, heap_caps_get_minimum_free_size, heap_caps_get_total_size,
 };
 use meter_app::{Memory, Monitor, Space, Task};
+
+/// Counting the used blocks reads through the whole storage, which a page that asks each second would
+/// make a chip at rest do all the time.
+const STORAGE_EVERY: Duration = Duration::from_secs(60);
 
 /// The one inside the chip, some degrees warmer than the air around. The ESP32 has none that works.
 #[derive(Default)]
@@ -41,12 +44,13 @@ impl Thermometer {
 
 pub struct Meter {
     firmware: Space,
+    storage: Mutex<Option<(Instant, Space)>>,
     thermometer: Arc<Thermometer>,
 }
 
 impl Meter {
     pub fn new(thermometer: Arc<Thermometer>) -> Self {
-        Self { firmware: firmware(), thermometer }
+        Self { firmware: firmware(), storage: Mutex::default(), thermometer }
     }
 
     pub fn look(&self) -> Monitor {
@@ -58,9 +62,17 @@ impl Meter {
             tasks: tasks(),
             internal: memory(MALLOC_CAP_INTERNAL),
             external: memory(MALLOC_CAP_SPIRAM),
-            storage: storage(),
+            storage: self.storage(),
             firmware: self.firmware,
             temperature: self.thermometer.celsius(),
+        }
+    }
+
+    fn storage(&self) -> Space {
+        let mut last = self.storage.lock().unwrap_or_else(PoisonError::into_inner);
+        match *last {
+            Some((when, space)) if when.elapsed() < STORAGE_EVERY => space,
+            _ => last.insert((Instant::now(), storage())).1,
         }
     }
 }
