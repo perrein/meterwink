@@ -8,10 +8,13 @@ use meter_core::Status;
 use serde::{Deserialize, Serialize};
 
 use crate::checks::decimal;
+use crate::fields::check_pieces;
 
 /// Five weeks: enough for a month next to the one before.
 pub const HOURS_KEPT: usize = 35 * 24;
 pub const READINGS_KEPT: usize = 24;
+/// Of the JSON of a history that is restored: several times what four values have.
+const MOST_PIECES: usize = 32_768;
 
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct History {
@@ -45,6 +48,12 @@ impl History {
     /// With `serde`, unlike the settings: a `Value` of thousands of numbers would take too much memory.
     pub fn from_json(json: &[u8]) -> Result<Self, String> {
         serde_json::from_slice(json).map_err(|e| e.to_string())
+    }
+
+    /// The same, from someone who may send anything.
+    pub fn received(json: &[u8]) -> Result<Self, String> {
+        check_pieces(json, MOST_PIECES)?;
+        Self::from_json(json)
     }
 
     /// Whether a restored history can be used: in order, not too long, and with real values.

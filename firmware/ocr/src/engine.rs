@@ -12,6 +12,11 @@ use crate::translate::Chain;
 
 type Result<T> = core::result::Result<T, Error>;
 
+/// Of the results of a model, in bytes, and of its operations. Several times what the models for meters need: without
+/// a limit, a file made for something else would fill the memory of the device, which then restarts.
+const MOST_MEMORY: usize = 1 << 20;
+const MOST_OPERATORS: usize = 500;
+
 /// Size of the image a model expects.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InputShape {
@@ -189,6 +194,12 @@ impl<'m> Engine<'m> {
         let [1, height, width, channels] = input.shape[..] else {
             return Err(Error::Unsupported("input is not one image"));
         };
+        if channels > 4 {
+            return Err(Error::Unsupported("input is not in colour"));
+        }
+        if model.operators().count() > MOST_OPERATORS {
+            return Err(Error::Unsupported("too many operations"));
+        }
         let mut chain = Chain::start(&model, &input)?;
         let (scale, zero_point) = (chain.tensor.scale()?, chain.tensor.zero_point);
         for operator in model.operators().skip(1) {
@@ -222,6 +233,9 @@ impl<'m> Engine<'m> {
         // Data moves back and forth between the two ends of the arena.
         let needed = |s: &Stage| s.input_len + if s.layer.is_in_place() { 0 } else { s.output_len };
         let arena_len = stages.iter().map(needed).fold(input.count(), usize::max);
+        if arena_len + kept.iter().sum::<usize>() > MOST_MEMORY {
+            return Err(Error::Unsupported("too large"));
+        }
         let mut position = 0;
         for stage in &mut stages {
             stage.input = position;

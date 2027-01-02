@@ -295,9 +295,13 @@ pub(crate) fn check_photo(photo: &[u8]) -> Result<(), String> {
 
 /// A photo lies or stands.
 fn decode(photo: &[u8]) -> Result<meter_jpeg::Photo, Error> {
-    let photo = meter_jpeg::decode(photo).map_err(|e| Error::Photo(e.to_string()))?;
-    let right = matches!((photo.width, photo.height), (WIDTH, HEIGHT) | (HEIGHT, WIDTH));
-    if right { Ok(photo) } else { Err(Error::Photo(format!("not {WIDTH}x{HEIGHT}"))) }
+    let right = |width, height| matches!((width, height), (WIDTH, HEIGHT) | (HEIGHT, WIDTH));
+    meter_jpeg::decode_if(photo, right).map_err(|e| {
+        Error::Photo(match e {
+            meter_jpeg::Error::Size => format!("not {WIDTH}x{HEIGHT}"),
+            e => e.to_string(),
+        })
+    })
 }
 
 fn image(photo: &meter_jpeg::Photo) -> Result<Image<'_>, Error> {

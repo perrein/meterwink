@@ -1866,6 +1866,55 @@ fn spoiled(config: &Value) -> Vec<Value> {
 }
 
 /// Wrong settings are refused, or the device works with them: it never stops, now or at the next start.
+/// What is refused before it fills the memory, and what must still pass.
+#[test]
+fn nothing_sent_fills_the_memory() {
+    let mut bench = Bench::default();
+    let mut app = App::new(&mut bench);
+    let many = format!("[{}0]", "{\"\":0},".repeat(60_000));
+    for (method, path) in [
+        ("PUT", "/api/config"),
+        ("PUT", "/api/network"),
+        ("PUT", "/api/time"),
+        ("POST", "/api/photo"),
+        ("PUT", "/api/history"),
+    ] {
+        let response = app.handle(method, path, many.as_bytes());
+        let body = String::from_utf8_lossy(&response.body);
+        assert!(response.status == 400 && body.contains("too many values"), "{path}: {body}");
+    }
+    // A good photo, whose header tells another size.
+    let mut photo = sample::PHOTO.to_vec();
+    let frame = photo.windows(2).position(|mark| mark == [0xFF, 0xC0]).unwrap();
+    photo[frame + 5..frame + 9].copy_from_slice(&[1200_u16.to_be_bytes(), 1600_u16.to_be_bytes()].concat());
+    let response = app.handle("PUT", "/api/test.jpg", &photo);
+    assert_eq!(response.status, 400);
+    assert!(String::from_utf8_lossy(&response.body).contains("not 640x480"));
+
+    // The largest settings, and the largest history.
+    let mut config = sample_config();
+    let area = json!({"x": 100, "y": 100, "width": 20, "height": 30});
+    let mut value = config["values"][0].clone();
+    value["digits"] = vec![area.clone(); 12].into();
+    value["needles"] =
+        vec![json!({"x": 100, "y": 100, "width": 20, "height": 20, "reversed": true}); 12].into();
+    config["values"] = (0..4)
+        .map(|i| {
+            let mut value = value.clone();
+            value["id"] = format!("value-{i}").into();
+            value["name"] = format!("Value {i}").into();
+            value
+        })
+        .collect();
+    let certificate =
+        format!("-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----\n", ",".repeat(8000));
+    config["mqtt"] = json!({"enabled": true, "server": "host", "authority": certificate});
+    assert_eq!(call(&mut app, "PUT", "/api/config", config), (200, json!({})));
+    let hours: Vec<_> = (0..840).map(|hour| json!([490_000 + hour, 12_345.678])).collect();
+    let values: Vec<_> = (0..4).map(|i| json!({"id": format!("value-{i}"), "hours": hours})).collect();
+    assert_eq!(call(&mut app, "PUT", "/api/history", json!({"values": values})), (200, json!({})));
+}
+
 #[test]
 fn no_setting_breaks_the_device() {
     let mut bench = Bench::default();

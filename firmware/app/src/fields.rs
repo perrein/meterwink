@@ -17,8 +17,28 @@ pub(crate) trait Fields {
     fn set(&mut self, name: &str, json: &Value) -> Result<bool, String>;
 }
 
+/// More than twice what the largest settings have.
+const MOST_PIECES: usize = 4096;
+
+/// Each value of a JSON text takes up to a hundred times its length in memory: half a megabyte of `{"":0},` would fill
+/// the whole memory of the device, which then restarts. So they are counted first.
+pub(crate) fn check_pieces(json: &[u8], most: usize) -> Result<(), String> {
+    let (mut pieces, mut inside, mut escaped) = (0, false, false);
+    for byte in json {
+        match byte {
+            _ if escaped => escaped = false,
+            b'\\' => escaped = inside,
+            b'"' => inside = !inside,
+            b',' | b'{' | b'[' if !inside => pieces += 1,
+            _ => {}
+        }
+    }
+    if pieces > most { Err("too many values".into()) } else { Ok(()) }
+}
+
 /// From a text.
 pub(crate) fn parse<T: Read>(json: &[u8]) -> Result<T, String> {
+    check_pieces(json, MOST_PIECES)?;
     let json = serde_json::from_slice(json).map_err(|e| e.to_string())?;
     T::read(&json).map_err(|e| e.strip_prefix(": ").map(String::from).unwrap_or(e))
 }
@@ -229,6 +249,19 @@ mod tests {
         config.mqtt.password = Some("secret".into());
         config.pins = parse(br#"[{"number": 4, "name": "a", "role": "strip", "color": [1, 2, 3]}]"#).unwrap();
         assert_eq!(back(&config), Ok(config));
+    }
+
+    #[test]
+    fn counts_before_reading() {
+        // Commas and brackets in a text are no values.
+        let text = format!(r#"["{}\\", "a\"{}"]"#, ",".repeat(50), "[".repeat(50));
+        assert!(serde_json::from_str::<Value>(&text).is_ok());
+        assert_eq!(
+            (check_pieces(text.as_bytes(), 2), check_pieces(text.as_bytes(), 1).is_err()),
+            (Ok(()), true)
+        );
+        let many = format!("[{}0]", "0,".repeat(MOST_PIECES));
+        assert_eq!(parse::<Vec<u8>>(many.as_bytes()), Err("too many values".into()));
     }
 
     #[test]

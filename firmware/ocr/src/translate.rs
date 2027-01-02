@@ -145,8 +145,14 @@ fn computed<'m>(model: &Model<'m>, id: i32) -> Result<Tensor<'m>> {
     Ok(tensor)
 }
 
+/// Many more than the models have: each takes some memory beside its weights.
+const MOST_CHANNELS: usize = 4096;
+
 /// Checks that there is one scale for all output channels, or one for each.
 fn check_weights(weights: &Tensor, channels: usize) -> Result<()> {
+    if channels > MOST_CHANNELS {
+        return Err(Error::Unsupported("too many channels"));
+    }
     let scales = weights.scales.len();
     let known = weights.zero_point == 0 && (scales == 1 || scales == channels);
     if known { Ok(()) } else { Err(Error::Unsupported("weights quantization")) }

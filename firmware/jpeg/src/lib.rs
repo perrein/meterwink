@@ -23,6 +23,8 @@ pub enum Error {
     Incomplete,
     /// Valid, but not as cameras make them.
     Unsupported(&'static str),
+    /// Of another width or height than those asked for, or too large.
+    Size,
 }
 
 impl fmt::Display for Error {
@@ -31,6 +33,7 @@ impl fmt::Display for Error {
             Self::Malformed => f.write_str("damaged JPEG file"),
             Self::Incomplete => f.write_str("incomplete JPEG file"),
             Self::Unsupported(what) => write!(f, "unsupported JPEG file: {what}"),
+            Self::Size => f.write_str("unsupported JPEG file: size"),
         }
     }
 }
@@ -86,6 +89,11 @@ fn word(bytes: &[u8]) -> Option<usize> {
 }
 
 pub fn decode(file: &[u8]) -> Result<Photo, Error> {
+    decode_if(file, |_, _| true)
+}
+
+/// The same, if `fits` takes its width and its height. Nothing large is put in memory before.
+pub fn decode_if(file: &[u8], fits: impl Fn(usize, usize) -> bool) -> Result<Photo, Error> {
     if !file.starts_with(&[0xFF, 0xD8]) {
         return Err(Error::Malformed);
     }
@@ -116,6 +124,9 @@ pub fn decode(file: &[u8]) -> Result<Photo, Error> {
             0xDD => tables.restart = word(segment).ok_or(Error::Malformed)?,
             0xDA => {
                 let (width, height, mut components) = frame.ok_or(Error::Malformed)?;
+                if !fits(width, height) {
+                    return Err(Error::Size);
+                }
                 read_scan(segment, &mut components).ok_or(Error::Malformed)??;
                 let pixels = read_pixels(rest, width, height, &mut components, &tables)?;
                 return Ok(Photo { width, height, pixels });
@@ -133,7 +144,7 @@ fn read_frame(segment: &[u8]) -> Option<Result<Frame, Error>> {
         return Some(Err(Error::Unsupported("number of colours or bits")));
     }
     if width == 0 || height == 0 || width * height > MOST_PIXELS {
-        return Some(Err(Error::Unsupported("size")));
+        return Some(Err(Error::Size));
     }
     let mut components = Vec::new();
     for description in segment.get(6..6 + 3 * count)?.as_chunks::<3>().0 {

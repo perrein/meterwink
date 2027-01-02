@@ -233,7 +233,7 @@ impl<B: Board> App<B> {
                 Response::stored((!self.last_photo.is_empty()).then(|| outside(&self.last_photo)))
             }
             ("GET", "/api/history") => Response::json(&self.history),
-            ("PUT", "/api/history") => match History::from_json(body) {
+            ("PUT", "/api/history") => match History::received(body) {
                 Ok(history) if history.is_sound() => Response::done(self.set_history(history)),
                 Ok(_) => Response::error(400, "invalid", "hours: not in order, or too many"),
                 Err(e) => Response::error(400, "invalid", &e),

@@ -136,6 +136,8 @@ impl Reading {
 pub struct Meter {
     settings: Settings,
     previous: Option<Previous>,
+    /// Of the last photo that showed a digit.
+    decimals: usize,
 }
 
 /// More digits than this do not fit exactly in an `f64`.
@@ -143,7 +145,7 @@ const MAX_DIGITS: usize = 15;
 
 impl Meter {
     pub fn new(settings: Settings) -> Self {
-        Self { settings, previous: None }
+        Self { settings, previous: None, decimals: 0 }
     }
 
     pub fn previous(&self) -> Option<Previous> {
@@ -182,7 +184,8 @@ impl Meter {
             Unreadable::ReplaceStart => !all.skip_while(is_lost).any(|position| is_lost(&position)),
             Unreadable::ReplaceAll => true,
         };
-        let enough = accepted && lost * 2 <= shown.len() && !number.is_lost();
+        let blind = number.is_lost();
+        let enough = accepted && lost * 2 <= shown.len() && !blind;
         let seen = if enough { Ok(()) } else { Err(Status::Unreadable) };
         let filled = number.fill(self.previous);
         let mut reading = Reading {
@@ -194,6 +197,9 @@ impl Meter {
             change: 0.0,
             decimals: usize::try_from(number.decimals).unwrap_or(0),
         };
+        if !blind {
+            self.decimals = reading.decimals;
+        }
         let previous = self.previous.filter(|_| self.settings.use_previous);
 
         let resolved = if digits.is_empty() && needles.is_empty() { Err(Status::Empty) } else { seen };
@@ -223,8 +229,9 @@ impl Meter {
                 reading.rate_per_minute = 0.0;
                 reading.change = 0.0;
                 reading.value = previous.map(|p| p.value);
-                // A photo that shows no digit at all does not tell how many decimals they give: the value must
-                // not be rounded up for it, as if the meter had moved.
+                // A photo that shows no digit at all does not tell how many decimals they give: the one before does.
+                // Right after a start there is none, and the value must not be rounded up, as if the meter had moved.
+                reading.decimals = reading.decimals.max(self.decimals);
                 let enough = |decimals: &usize| previous.is_none_or(|p| has_decimals(p.value, *decimals));
                 let most = reading.decimals + 2;
                 reading.decimals = (reading.decimals..most).find(enough).unwrap_or(most);

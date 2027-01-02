@@ -275,6 +275,14 @@ fn digits_are_remembered_without_comparing() {
 }
 
 #[test]
+fn a_photo_without_digits_keeps_the_decimals() {
+    let mut meter = Meter::new(Settings { extended_resolution: true, ..settings() });
+    let mut text = |digits: &[Position]| meter.read(digits, &[], 60).text();
+    assert_eq!(text(&tenths(&[1.0, 2.0, 5.0])).as_deref(), Some("125.0"));
+    assert_eq!(text(&[Position::Unreadable; 3]).as_deref(), Some("125.0"));
+}
+
+#[test]
 fn unreadable_last_digit_keeps_the_scale() {
     let mut digits = tenths(&[1.0, 2.4]);
     digits.push(Position::Unreadable);

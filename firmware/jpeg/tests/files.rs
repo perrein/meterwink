@@ -1,6 +1,6 @@
 //! Compared with another decoder: the photos of cameras must give exactly the same pixels.
 
-use meter_jpeg::{Error, decode};
+use meter_jpeg::{Error, decode, decode_if};
 use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::bytestream::ZCursor;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
@@ -59,6 +59,13 @@ fn damaged_files() {
         }
         let _ = decode(&file);
     }
+}
+
+#[test]
+fn asks_for_the_size_first() {
+    let size = decode(CAMERA).map(|photo| (photo.width, photo.height)).unwrap();
+    assert!(decode_if(CAMERA, |width, height| (width, height) == size).is_ok());
+    assert_eq!(decode_if(CAMERA, |_, _| false).err(), Some(Error::Size));
 }
 
 /// The tables and the sizes are at the start of a file: damage there reaches every part of the decoder.
