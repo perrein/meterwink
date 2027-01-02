@@ -121,7 +121,8 @@ export function FramingStep({ head, work, change, first, show }: StepProps) {
         aria-label={t`Reference photo. The arrow keys move the selected area, and resize it with Shift.`} />
     </div></div>
     <div class="panel">
-      {draft.values.length > 1 && <section>
+      {work.demo && <p class="note">{t`This is the meter of the demonstration. The frames on yours stay as they are.`}</p>}
+      {!work.demo && draft.values.length > 1 && <section>
         <ValueChips work={work} choose={choose} />
         <Field label={t`Name`}><input value={value.name} maxLength={24} autocomplete="off" onInput={e => { value.name = e.currentTarget.value; change(); }} /></Field>
       </section>}
@@ -155,10 +156,10 @@ export function FramingStep({ head, work, change, first, show }: StepProps) {
             <Toggle label={t`Place each digit by itself`} value={editor?.separate ?? false} set={value => editor!.setSeparate(value)} />
           </div>
           {needles.length > 1 && <Button act={() => { needles.length = 0; editor!.select(null); }}>{t`Remove all needles`}</Button>}
-          {draft.values.length < VALUES && <Button act={() => setAdding(true)}>{t`The meter shows another number`}</Button>}
-          {draft.values.length > 1 && <Button act={removeValue}>{t`Remove ${value.name}`}</Button>}
+          {!work.demo && draft.values.length < VALUES && <Button act={() => setAdding(true)}>{t`The meter shows another number`}</Button>}
+          {!work.demo && draft.values.length > 1 && <Button act={removeValue}>{t`Remove ${value.name}`}</Button>}
         </More>
-        <More title={t`Markers`} open={open => { if (open) showMarkers(); else editor?.setMarkers(false); }}>
+        {!work.demo && <More title={t`Markers`} open={open => { if (open) showMarkers(); else editor?.setMarkers(false); }}>
           <p class="soft">{draft.markers.length
             ? t`Two green frames follow details that never change, to find the meter if the device moves a little. Drag them if needed: a logo or an inscription is best.`
             : t`No marker: the device must not move at all.`}</p>
@@ -170,7 +171,7 @@ export function FramingStep({ head, work, change, first, show }: StepProps) {
             <Button act={() => { work.automatic = false; draft.markers = []; showMarkers(); }}>{t`No marker`}</Button>
             <Button act={() => { work.automatic = true; showMarkers(); }}>{t`Find them again`}</Button>
           </div>
-        </More>
+        </More>}
       </div>
       {adding && <NewValue work={work} close={() => setAdding(false)} done={() => { setAdding(false); choose(work.current); }} />}
     </div>

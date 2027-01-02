@@ -45,7 +45,7 @@ impl<B: Board> App<B> {
         // Also takes the meter out of Home Assistant, and leaves no place to read.
         self.set_config(Config::default())?;
         self.meters = meters(&self.config, |_| None);
-        (self.demo, self.testing, self.reference) = (None, false, None);
+        (self.demo, self.example, self.testing, self.reference) = (None, None, false, None);
         (self.last, self.last_photo, self.history) = (Vec::new(), Vec::new(), History::default());
         if !keep_wifi {
             self.board.set_wifi(&WifiConfig::default())?;

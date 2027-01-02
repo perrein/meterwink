@@ -639,6 +639,7 @@ const spanish: Texts = {
   'Connect': 'Conectar',
   'Only to one for tests: the made-up values stay in its history.':
     'Solo si es uno de pruebas: los valores inventados se quedan en su historial.',
+  'This is the meter of the demonstration. The frames on yours stay as they are.': 'Este es el contador de la demostración. Los recuadros del tuyo no cambian.',
   'During the demonstration, it keeps the last value that it got.': 'Durante la demostración, conserva el último valor que recibió.',
   'In white: never read yet, 0 stands for it.': 'En blanco: aún no se ha leído nunca, cuenta como 0.',
   'In white: not read on this photo, the last known digit stays.': 'En blanco: no se ha leído en esta foto, se mantiene el último dígito conocido.',

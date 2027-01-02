@@ -766,6 +766,7 @@ fn locked_away_from_the_networks_of_the_owner() {
         ("PUT", "/api/address"),
         ("PUT", "/api/board"),
         ("PUT", "/api/demo"),
+        ("PUT", "/api/demo/places"),
         ("POST", "/api/card/format"),
         ("POST", "/api/release/install"),
         ("POST", "/api/update"),
@@ -1464,6 +1465,64 @@ fn a_demonstration_goes_on_without_the_meter() {
     assert_eq!(last["value"], "15.668", "that of the photo of the pages");
 }
 
+/// The frames on its photo are kept apart, and read for real.
+#[test]
+fn the_photo_of_the_demonstration_can_be_framed() {
+    let mut bench = Bench::default();
+    let mut app = App::new(&mut bench);
+    app.handle("POST", "/api/reference", b"");
+    call(&mut app, "PUT", "/api/config", sample_config());
+    let own = call(&mut app, "GET", "/api/config", Value::Null).1;
+    let digit = |i: u32| json!({"x": (1151 + i * 447 + 5) / 10, "y": 164, "width": 36, "height": 52});
+    let needle = json!({"x": 413, "y": 243, "width": 130, "height": 130, "reversed": false});
+    let places = |needles: Value| json!({"rotation": 0, "digits": (0..8).map(digit).collect::<Vec<_>>(), "needles": needles, "decimal_shift": -3});
+    let put = |app: &mut App<&mut Bench>, places: Value| call(app, "PUT", "/api/demo/places", places).0;
+    assert_eq!(put(&mut app, places(json!([needle]))), 400, "there is none");
+    assert_eq!(app.handle("PUT", "/api/demo", &[12, 0].repeat(168)).status, 200);
+    assert_eq!(call(&mut app, "GET", "/api/state", Value::Null).1["demo_places"], Value::Null);
+    assert_eq!(put(&mut app, json!({"digits": []})), 400);
+    let outside = json!([{"x": 9000, "y": 0, "width": 130, "height": 130, "reversed": false}]);
+    assert_eq!(put(&mut app, places(outside)), 400);
+
+    let read = |app: &mut App<&mut Bench>| call(app, "POST", "/api/read", Value::Null).1[0].clone();
+    assert_eq!(put(&mut app, places(json!([needle]))), 200);
+    for _ in 0..2 {
+        let last = read(&mut app);
+        assert_eq!(last["status"], "valid", "{last}");
+        assert!(last["value"].as_str().unwrap().starts_with("15.6681"), "{last}");
+        let turned = last["seen"]["needles"][0].as_u64().unwrap();
+        assert!((12..=16).contains(&turned), "{last}");
+        let past = call(&mut app, "GET", "/api/history", Value::Null).1["values"][0]["hours"].clone();
+        let hours: Vec<_> = past.as_array().unwrap().iter().map(|hour| hour[1].as_f64()).collect();
+        assert!(hours.is_sorted() && hours.last().unwrap().unwrap() > 15.668, "{last}");
+    }
+    // The setup stores the same again at its end.
+    assert_eq!(put(&mut app, places(json!([needle]))), 200);
+    assert!(call(&mut app, "GET", "/api/state", Value::Null).1["last"][0]["seen"].is_object());
+    // Without a camera too, and after a restart.
+    drop(app);
+    let mut app = App::new(&mut bench);
+    app.board_mut().broken_camera = true;
+    let kept = call(&mut app, "GET", "/api/state", Value::Null).1["demo_places"].clone();
+    assert_eq!(kept["needles"], json!([needle]));
+    assert!(read(&mut app)["value"].as_str().unwrap().starts_with("15.6681"));
+
+    // Frames beside the digits show nothing: this is told, and the value of before stays.
+    let beside: Vec<_> =
+        (0..8).map(|i| json!({"x": 20 + i * 40, "y": 400, "width": 36, "height": 52})).collect();
+    let nothing = json!({"digits": beside, "needles": [], "decimal_shift": -3});
+    assert_eq!(put(&mut app, nothing), 200);
+    let last = read(&mut app);
+    assert_eq!((&last["status"], &last["value"]), (&json!("unreadable"), &json!("15.668")));
+
+    // The own meter never changed, and nothing of this is left at the end.
+    assert_eq!(call(&mut app, "GET", "/api/config", Value::Null).1, own);
+    assert_eq!(call(&mut app, "DELETE", "/api/demo", Value::Null).0, 200);
+    assert_eq!(call(&mut app, "GET", "/api/state", Value::Null).1["demo_places"], Value::Null);
+    drop(app);
+    assert!(!bench.files.keys().any(|name| name.contains("demo")));
+}
+
 /// It would stay in the history of Home Assistant.
 #[test]
 fn a_demonstration_is_only_sent_when_asked() {
@@ -1721,7 +1780,7 @@ fn erases_the_wifi_too_at_the_device() {
 }
 
 /// Every address that changes something.
-const WRITING: [(&str, &str); 32] = [
+const WRITING: [(&str, &str); 33] = [
     ("PUT", "/api/config"),
     ("PUT", "/api/language"),
     ("POST", "/api/photo"),
@@ -1731,6 +1790,7 @@ const WRITING: [(&str, &str); 32] = [
     ("DELETE", "/api/test.jpg"),
     ("PUT", "/api/demo"),
     ("PUT", "/api/demo/sent"),
+    ("PUT", "/api/demo/places"),
     ("DELETE", "/api/demo"),
     ("POST", "/api/read"),
     ("PUT", "/api/history"),

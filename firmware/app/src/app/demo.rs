@@ -2,23 +2,59 @@
 
 use std::collections::VecDeque;
 
-use meter_core::{Previous, Status};
+use log::warn;
+use meter_core::{Meter, Previous, Status};
 
-use super::reading::{Stored, load_previous, meters};
-use super::{App, DEMO, HISTORY, Last};
-use crate::Board;
+use super::reading::{Stored, load_previous, meters, prepare};
+use super::{App, DEMO, DEMO_PLACES, HISTORY, Last};
 use crate::mqtt::Link;
-use crate::records::demo::Demo;
+use crate::records::demo::{Demo, Places};
 use crate::records::history::{HOURS_KEPT, History, READINGS_KEPT, Reading};
+use crate::{Board, Config, MeterConfig, RateLimit, ValueConfig};
 
 /// What the demonstration replaces.
 const HISTORY_BEFORE: &str = "history-before-demo.json";
 const PREVIOUS_BEFORE: &str = "previous-before-demo.json";
 
-/// What the meter shows on the photo of the pages, `web/src/base/demo.webp`. That photo never changes:
-/// each reading gives this value, and all that was used before leads to it.
+/// The photo of the pages, `web/src/base/demo.webp`, as the device can read it.
+const PHOTO: &[u8] = include_bytes!("demo.jpg");
+/// What the meter shows on it. That photo never changes: each reading gives this value, and all that was used before
+/// leads to it. Once someone has placed frames on it, it is read for real.
 pub(super) const SHOWN: f64 = 15.668;
 const DECIMALS: usize = 3;
+
+/// The frames that someone placed on the photo of the demonstration. Those on the own meter stay as they are.
+pub(crate) struct Example {
+    pub(crate) places: Places,
+    /// What they show, and its value if it is valid. Read again after a change, as the photo is always the same.
+    seen: Option<(Last, Option<f64>)>,
+}
+
+impl Example {
+    pub(super) fn new(places: Places) -> Self {
+        Self { places, seen: None }
+    }
+
+    /// The settings may change how it is read.
+    pub(super) fn forget(&mut self) {
+        self.seen = None;
+    }
+}
+
+/// The settings of the device, for the meter of the demonstration.
+fn on_example(config: &Config, places: &Places) -> Result<Config, String> {
+    let own = config.values.first().ok_or("no value")?;
+    // Frames that are moved may show less than before.
+    let meter = MeterConfig {
+        decimal_shift: places.decimal_shift,
+        allow_decrease: true,
+        rate_limit: RateLimit::Off,
+        ..own.meter.clone()
+    };
+    let value =
+        ValueConfig { digits: places.digits.clone(), needles: places.needles.clone(), meter, ..own.clone() };
+    Ok(Config { rotation: places.rotation, markers: Vec::new(), values: vec![value], ..config.clone() })
+}
 
 /// What each hour ended with, until now.
 fn hours(demo: &Demo, now: i64) -> VecDeque<(i64, f64)> {
@@ -27,7 +63,7 @@ fn hours(demo: &Demo, now: i64) -> VecDeque<(i64, f64)> {
 }
 
 /// Those that a page shows, until the one of now.
-fn recent(demo: &Demo, now: i64, interval: u16) -> VecDeque<Reading> {
+fn recent(demo: &Demo, now: i64, interval: u16, decimals: usize) -> VecDeque<Reading> {
     let step = i64::from(interval.max(1)) * 60;
     let reading = |back: i64| {
         let time = now - back * step;
@@ -35,7 +71,7 @@ fn recent(demo: &Demo, now: i64, interval: u16) -> VecDeque<Reading> {
         Reading {
             time: Some(time),
             status: Status::Valid.name(),
-            value: Some(format!("{value:.DECIMALS$}")),
+            value: Some(format!("{value:.decimals$}")),
             change: value - demo.at(time - step),
         }
     };
@@ -54,9 +90,10 @@ impl<B: Board> App<B> {
             self.board.store(PREVIOUS_BEFORE, &previous)?;
         }
         self.board.store(DEMO, &demo.stored())?;
+        self.forget_example()?;
         let past = self.history.of(&id);
         past.hours = hours(&demo, now);
-        past.readings = recent(&demo, now, self.config.interval);
+        past.readings = recent(&demo, now, self.config.interval, DECIMALS);
         self.demo = Some(demo);
         self.board.store(HISTORY, &self.history.stored())?;
         self.tell_state();
@@ -87,6 +124,7 @@ impl<B: Board> App<B> {
         self.last.clear();
         self.store_previous()?;
         self.board.store(HISTORY, &self.history.stored())?;
+        self.forget_example()?;
         // Only now: if the power fails before, the demonstration goes on, and can be stopped again.
         self.board.remove(DEMO)?;
         self.board.remove(HISTORY_BEFORE)?;
@@ -95,21 +133,89 @@ impl<B: Board> App<B> {
         self.set_test_photo(None)
     }
 
+    /// From now on, the photo of the demonstration is read at these places.
+    pub(crate) fn set_example(&mut self, places: Places) -> Result<(), String> {
+        on_example(&self.config, &places)?.check()?;
+        if self.example.as_ref().is_some_and(|example| example.places == places) {
+            return Ok(());
+        }
+        let json = serde_json::to_vec(&places).map_err(|e| e.to_string())?;
+        self.board.store(DEMO_PLACES, &json)?;
+        self.example = Some(Example::new(places));
+        // What was seen belongs to other frames.
+        if let Some(last) = self.last.first_mut() {
+            last.seen = None;
+        }
+        self.tell_state();
+        Ok(())
+    }
+
+    fn forget_example(&mut self) -> Result<(), String> {
+        if self.example.take().is_some() { self.board.remove(DEMO_PLACES) } else { Ok(()) }
+    }
+
+    /// What the photo of the demonstration shows at the places that someone chose, if there are some.
+    fn read_example(&mut self, time: i64) -> Option<(Last, Option<f64>)> {
+        let example = self.example.as_ref()?;
+        if let Some(seen) = &example.seen {
+            return Some(seen.clone());
+        }
+        let config = on_example(&self.config, &example.places).ok()?;
+        let value = config.values.first()?;
+        // Both would not always fit in the memory.
+        self.pipeline = None;
+        let seen = prepare(&mut self.board, &config).and_then(|mut ready| ready.read(&config, PHOTO));
+        let seen = match seen {
+            Ok(seen) => seen.into_iter().next()?,
+            Err(e) => {
+                warn!("demonstration: {e}");
+                return None;
+            }
+        };
+        let mut meter = Meter::new(value.meter.settings());
+        meter.set_previous(Previous::new(SHOWN, time));
+        let reading = meter.read(&seen.digits, &seen.needles, time);
+        let last = Last {
+            id: value.id.clone(),
+            time: None,
+            status: reading.status.name(),
+            detail: None,
+            value: reading.text(),
+            raw: reading.raw,
+            guessed: reading.guessed,
+            change: 0.0,
+            rate_per_minute: 0.0,
+            seen: Some(seen.report),
+        };
+        let seen = (last, reading.value.filter(|_| reading.status == Status::Valid));
+        self.example.as_mut()?.seen = Some(seen.clone());
+        Some(seen)
+    }
+
     /// Replaces what was read of the first value by what the demonstration shows.
     pub(super) fn pretend(&mut self, readings: &mut [Last]) {
-        let (Some(demo), Some(time)) = (&mut self.demo, self.board.time()) else { return };
+        let Some(time) = self.board.time().filter(|_| self.demo.is_some()) else { return };
+        let example = self.read_example(time);
+        let Some(demo) = &mut self.demo else { return };
         let (Some(last), Some(meter)) = (readings.first_mut(), self.meters.first_mut()) else { return };
-        demo.lead_to(SHOWN, time);
+        let found = example.as_ref().and_then(|(last, value)| last.value.clone().zip(*value));
+        // What the setup of someone does not show is known anyway.
+        let (text, value) = found.unwrap_or_else(|| (format!("{SHOWN:.DECIMALS$}"), SHOWN));
+        let decimals = text.split_once('.').map_or(0, |(_, decimals)| decimals.len());
+        demo.lead_to(value, time);
         // The readings of before end with this one: a real one does not fit between them.
         let past = self.history.of(&last.id);
         past.hours = hours(demo, time);
-        past.readings = recent(demo, time, self.config.interval);
+        past.readings = recent(demo, time, self.config.interval, decimals);
         let minutes = f64::from(self.config.interval.max(1));
-        last.change = SHOWN - demo.at(time - minutes as i64 * 60);
+        last.change = value - demo.at(time - minutes as i64 * 60);
         last.rate_per_minute = last.change / minutes;
         last.status = Status::Valid.name();
         last.detail = None;
-        last.value = Some(format!("{SHOWN:.DECIMALS$}"));
-        meter.set_previous(Previous::new(SHOWN, time));
+        last.value = Some(text);
+        meter.set_previous(Previous::new(value, time));
+        if let Some((Last { status, raw, guessed, seen, .. }, _)) = example {
+            (last.status, last.raw, last.guessed, last.seen) = (status, raw, guessed, seen);
+        }
     }
 }

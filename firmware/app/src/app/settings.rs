@@ -108,6 +108,9 @@ impl<B: Board> App<B> {
         let before = std::mem::replace(&mut self.config, config);
         self.forget_values(&before);
         self.pipeline = None;
+        if let Some(example) = &mut self.example {
+            example.forget();
+        }
         self.schedule();
         self.access.set(&self.config.access);
         journal::set_detail(self.config.log);

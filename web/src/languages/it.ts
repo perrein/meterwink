@@ -638,6 +638,7 @@ const italian: Texts = {
   'It is not connected.': 'Non è connesso.',
   'Connect': 'Connetti',
   'Only to one for tests: the made-up values stay in its history.': 'Solo se è di prova: i valori inventati restano nel suo storico.',
+  'This is the meter of the demonstration. The frames on yours stay as they are.': 'Questo è il contatore della dimostrazione. I riquadri del tuo non cambiano.',
   'During the demonstration, it keeps the last value that it got.': 'Durante la dimostrazione mantiene l’ultimo valore ricevuto.',
   'In white: never read yet, 0 stands for it.': 'In bianco: mai letta finora, vale 0.',
   'In white: not read on this photo, the last known digit stays.': 'In bianco: non letta in questa foto, resta l’ultima cifra nota.',

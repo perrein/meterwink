@@ -7,7 +7,7 @@ import { Correct } from '../parts/correct';
 import { Counter, Crops, Problem, Unread } from '../parts/counter';
 import { t } from '../base/i18n';
 import { Options } from '../device/options';
-import { loadDemo, onDemo } from '../base/demo';
+import { loadDemo } from '../base/demo';
 import { refresh } from '../base/store';
 import { Button } from '../parts/ui';
 import { save, type StepProps } from './work';
@@ -25,7 +25,7 @@ export function CheckStep({ head, work, change, first, next, show }: StepProps) 
     setFailed('');
     try {
       await save(work);
-      const read = await post<Last[]>('read'), last = read.map((last, i) => work.demo && !i ? onDemo(last, draft.values[0]!) : last);
+      const last = await post<Last[]>('read');
       const photo = work.demo ? await loadDemo() : last[0]?.seen ? await image('GET', 'last.jpg') : null;
       setResult({ last, photo, values: structuredClone(draft.values) });
     } catch (error) {

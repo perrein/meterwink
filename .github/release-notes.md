@@ -13,6 +13,7 @@
 
 ### Also corrected
 
+- During the demonstration, the frames and needles placed on the photo of the example are kept, and really read. They were thrown away before, and the value was always the same.
 - A request, a photo or a model that is too large is refused before it fills the memory, where it could restart the device.
 
 **Nothing to do** after the update. Bookmarks of the old pages lead to the new ones.

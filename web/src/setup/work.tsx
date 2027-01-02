@@ -3,7 +3,7 @@
 import type { ComponentChildren } from 'preact';
 import { put, type Config } from '../base/api';
 import { t } from '../base/i18n';
-import { ownPlaces } from '../base/demo';
+import { ownPlaces, placesOf } from '../base/demo';
 import { findMarkers, onMoving } from '../base/photos';
 import { config, loadConfig } from '../base/store';
 import { Segments } from '../parts/ui';
@@ -16,7 +16,7 @@ export interface Work {
   current: number;
   /** The markers are chosen here, unless someone placed them or does not want any. */
   automatic: boolean;
-  /** On the meter of a demonstration: the places on the own meter must stay. */
+  /** On the meter of a demonstration: its places are kept apart, and those on the own meter stay. */
   demo?: boolean;
 }
 
@@ -32,7 +32,11 @@ export interface StepProps {
   show: (step: 'frames' | 'check') => Promise<void>;
 }
 
-export const save = async ({ draft, demo }: Work) => { await put('config', demo ? ownPlaces(draft, config.peek()!) : draft); await loadConfig(); };
+export async function save({ draft, demo }: Work) {
+  await put('config', demo ? ownPlaces(draft, config.peek()!) : draft);
+  if (demo) await put('demo/places', placesOf(draft));
+  await loadConfig();
+}
 
 export const hasPlaces = ({ values }: Config) => values.some(({ digits, needles }) => digits.length + needles.length > 0);
 

@@ -1,5 +1,31 @@
 //! A made-up use of the meter, to see the pages as they are after a month of readings.
 
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::fields::{Read, maybe, need};
+use crate::{Needle, Rect};
+
+/// Where to read the photo of the demonstration.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Places {
+    pub rotation: f32,
+    pub digits: Vec<Rect>,
+    pub needles: Vec<Needle>,
+    pub decimal_shift: i8,
+}
+
+impl Read for Places {
+    fn read(json: &Value) -> Result<Self, String> {
+        Ok(Self {
+            rotation: maybe(json, "rotation")?,
+            digits: need(json, "digits")?,
+            needles: need(json, "needles")?,
+            decimal_shift: need(json, "decimal_shift")?,
+        })
+    }
+}
+
 /// Hours in a week.
 const WEEK: usize = 168;
 

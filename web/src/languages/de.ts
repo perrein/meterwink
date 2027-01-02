@@ -639,6 +639,7 @@ const german: Texts = {
   'It is not connected.': 'Nicht verbunden.',
   'Connect': 'Verbinden',
   'Only to one for tests: the made-up values stay in its history.': 'Nur für ein Testsystem: Die erfundenen Werte bleiben in seinem Verlauf.',
+  'This is the meter of the demonstration. The frames on yours stay as they are.': 'Das ist der Zähler der Demo. Die Rahmen auf deinem bleiben, wie sie sind.',
   'During the demonstration, it keeps the last value that it got.': 'Während der Demo bleibt dort der letzte empfangene Wert.',
   'In white: never read yet, 0 stands for it.': 'In Weiß: noch nie gelesen, zählt als 0.',
   'In white: not read on this photo, the last known digit stays.': 'In Weiß: auf diesem Foto nicht gelesen, die letzte bekannte Ziffer bleibt.',

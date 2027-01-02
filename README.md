@@ -401,12 +401,14 @@ Several access points on the same channel slow each other down: give them the ch
 “Demonstration”, in the settings of the device, shows the pages as they are after a month of readings. The first
 value is the one on the photo of another meter, `web/src/base/demo.webp`: 15.668, at each reading. The author of this project took it, and all its other
 numbers are blurred. Five weeks
-of made-up use lead to it, and move on with the time. The setup can be tried on it too: the places on the own
-meter stay. The device still reads its camera, for the other values, and `GET /api/last.jpg` still gives what it
+of made-up use lead to it, and move on with the time. The setup can be tried on it too: the
+frames and needles placed there are kept until the end of the demonstration, and the device then reads this photo
+for real, with the needle of its last dial for example. Those on the own meter stay as they are. The device still reads its camera, for the other values, and `GET /api/last.jpg` still gives what it
 saw. Its own value and history are put aside, and come back at the end. Nothing made up is sent to InfluxDB, the
 webhook or the memory card, nor to MQTT unless a switch next to it asks for it: Home Assistant would
 keep these values in its history. It is off again at each start of a demonstration. By hand: `PUT /api/demo` with two bytes for each hour of a week, in thousandths of the unit,
-`PUT /api/demo/sent` with `true` or `false`, and `DELETE /api/demo`. The end of a
+`PUT /api/demo/sent` with `true` or `false`, `PUT /api/demo/places` with `digits`, `needles`, `decimal_shift` and
+`rotation`, and `DELETE /api/demo`. The end of a
 demonstration also ends the use of a test photo: the device goes back to its camera.
 
 ## The settings

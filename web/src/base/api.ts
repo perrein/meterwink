@@ -64,6 +64,8 @@ export interface Webhook {
   certificate_key?: string;
 }
 
+/** Where to read the photo of the demonstration. */
+export interface Places { rotation: number; digits: Rect[]; needles: ValueConfig['needles']; decimal_shift: number }
 export interface Archive { photos: Webhook['photo']; photo_days: number; readings: boolean; reading_days: number }
 
 export type PinRole = 'lamp' | 'switched_lamp' | 'strip' | 'status' | 'button' | 'input' | 'switch' | 'dimmer';
@@ -272,6 +274,8 @@ export interface State {
   test_photo: boolean;
   /** Whether the values are made up. */
   demo: boolean;
+  /** The frames placed on its photo, once someone did. The device then reads it for real. */
+  demo_places: Places | null;
   /** Whether Home Assistant gets its values too. */
   demo_sent: boolean;
   /** Those that cannot be removed. */

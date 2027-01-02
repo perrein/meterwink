@@ -223,6 +223,13 @@ impl<B: Board> App<B> {
                 Ok(()) => Response::json(&json!({})),
                 Err(e) => Response::error(400, "invalid", &e),
             }),
+            ("PUT", "/api/demo/places") if self.demo.is_none() => {
+                Response::error(400, "invalid", "there is no demonstration")
+            }
+            ("PUT", "/api/demo/places") => with(body, |places| match self.set_example(places) {
+                Ok(()) => Response::json(&json!({})),
+                Err(e) => Response::error(400, "invalid", &e),
+            }),
             ("DELETE", "/api/demo") => Response::done(self.stop_demo()),
 
             ("POST", "/api/read") if !self.config.has_regions() => {
@@ -433,6 +440,7 @@ impl<B: Board> App<B> {
             "locked": self.locked(),
             "demo": self.demo.is_some(),
             "demo_sent": self.demo.as_ref().is_some_and(|demo| demo.sent),
+            "demo_places": self.example.as_ref().filter(|_| !hidden).map(|example| &example.places),
             "included_models": models::included_names(),
             "digit_models": self.models[0],
             "needle_models": self.models[1],

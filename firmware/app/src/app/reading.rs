@@ -90,7 +90,7 @@ fn describe(Report { digits, needles, offsets: [(x1, y1), (x2, y2)], light, .. }
 }
 
 /// Loads what the readings need.
-fn prepare(board: &mut impl Board, config: &Config) -> Result<Pipeline, Error> {
+pub(super) fn prepare(board: &mut impl Board, config: &Config) -> Result<Pipeline, Error> {
     let reference = board.load(REFERENCE).unwrap_or_default();
     let mut model = |name: &str| {
         let content = models::load(board, name);

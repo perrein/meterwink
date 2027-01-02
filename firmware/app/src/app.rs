@@ -12,17 +12,18 @@ use meter_core::{Meter, Status};
 use serde::Serialize;
 use serde_json::json;
 
+use self::demo::Example;
 use self::reading::{Stored, load_previous, meters};
 use self::updates::Update;
 use crate::board::pins::{Light, Role};
 use crate::mqtt::Link;
 use crate::recognition::pipeline::{Pipeline, Report};
-use crate::records::demo::Demo;
+use crate::records::demo::{Demo, Places};
 use crate::records::history::History;
 use crate::services::{Delivery, Progress, Service};
 use crate::web::live::Live;
 use crate::web::shown::Shown;
-use crate::{Access, Board, Config, journal, recognition::models};
+use crate::{Access, Board, Config, fields, journal, recognition::models};
 
 const CONFIG: &str = "config.json";
 const REFERENCE: &str = "reference.jpg";
@@ -30,6 +31,8 @@ const REFERENCE: &str = "reference.jpg";
 const TEST_PHOTO: &str = "test.jpg";
 /// Stored as long as it runs.
 const DEMO: &str = "demo.bin";
+/// The frames placed on its photo, if someone did.
+const DEMO_PLACES: &str = "demo-places.json";
 const PREVIOUS: &str = "previous.json";
 const HISTORY: &str = "history.json";
 
@@ -57,6 +60,8 @@ pub struct App<B> {
     pub(crate) testing: bool,
     /// Made-up values, as long as someone wants to see them.
     pub(crate) demo: Option<Demo>,
+    /// The frames on its photo, once someone has placed some.
+    pub(crate) example: Option<Example>,
     /// How long each step of the last reading took, in milliseconds.
     pub(crate) steps: Vec<(&'static str, u32)>,
     /// The speed of the chip during this reading, in MHz.
@@ -142,6 +147,8 @@ impl<B: Board> App<B> {
         let testing = board.files().iter().any(|name| name == TEST_PHOTO);
         let reference = board.load(REFERENCE).map(|photo| mark(&photo));
         let demo = board.load(DEMO).and_then(|stored| Demo::load(&stored));
+        let places = demo.as_ref().and_then(|_| board.load(DEMO_PLACES));
+        let example = places.and_then(|json| fields::parse::<Places>(&json).ok()).map(Example::new);
         for Stored { id, value, time, .. } in &stored {
             // The demonstration only replaces the first value, and what is stored is that of the photo.
             let made_up = demo.is_some() && config.values.first().is_some_and(|first| first.id == *id);
@@ -167,6 +174,7 @@ impl<B: Board> App<B> {
             reference,
             testing,
             demo,
+            example,
             steps: Vec::new(),
             steps_speed: 0,
             history,

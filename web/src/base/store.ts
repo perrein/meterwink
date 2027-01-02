@@ -20,7 +20,7 @@ const kept = (() => {
 const told = signal<State | null>(kept.state ?? null);
 export const config = signal<Config | null>(kept.config ?? null);
 /** The settings that go with what the pages show: a demonstration has its own meter. */
-export const shown = computed(() => config.value && told.value?.demo ? demoConfig(config.value) : config.value);
+export const shown = computed(() => config.value && told.value?.demo ? demoConfig(config.value, told.value.demo_places ?? undefined) : config.value);
 /** In a demonstration, the first value is the one of its photo. */
 export const state = computed(() => {
   const latest = told.value, first = shown.value?.values[0];
@@ -29,7 +29,7 @@ export const state = computed(() => {
   const made = history.value?.values.find(({ id }) => id === first.id)?.readings.findLast(({ value }) => value !== null);
   const last = latest.last.some(({ id }) => id === first.id) || !made ? latest.last
     : [{ ...made, id: first.id, raw: made.value!, guessed: false, rate_per_minute: 0, seen: null }, ...latest.last];
-  return { ...latest, last: last.map((one, i) => i ? one : onDemo(one, first)) };
+  return { ...latest, last: last.map((one, i) => i || latest.demo_places ? one : onDemo(one, first)) };
 });
 export const history = signal<History | null>(kept.history ?? null);
 /** The value whose details are shown, when there are several. */
