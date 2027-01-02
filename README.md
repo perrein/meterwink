@@ -29,8 +29,8 @@ Spanish and Italian. Here with the demonstration, which makes up a week of value
 
 | | |
 | --- | --- |
-| ![The history, day by day](docs/screens/desk-history.png) | ![The photo, with the frames of the digits and of the needles](docs/screens/desk-device-photo.png) |
-| ![The rules of the reading and the models](docs/screens/desk-device-reading.png) | ![What the device is doing, live](docs/screens/desk-monitor.png) |
+| ![The history, day by day](docs/screens/desk-history.png) | ![The photo, with the frames of the digits and of the needles](docs/screens/desk-device-meter.png) |
+| ![How the meter is read: the pace, the lamp and what is accepted](docs/screens/desk-device-reading.png) | ![What the device is doing, live](docs/screens/desk-device-activity.png) |
 
 ## Contents
 
@@ -134,7 +134,7 @@ folders, translate it, and add it to `LANGUAGES` in `web/src/base/i18n.ts`. The 
 `PUT` and `POST` need a header `X-Meter`, so that other web sites cannot send them.
 
 Passwords, tokens and keys are never given back: a setting sent without them keeps the ones stored,
-unless the server or the user changes. With a password (Device page, “Name and password”), all addresses ask for it with
+unless the server or the user changes. With a password (Settings, “Network”, “Password”), all addresses ask for it with
 the "Basic" method. It is not encrypted, so it does not replace a safe network. If it is lost, see
 [Getting back in](#getting-back-in).
 
@@ -162,7 +162,7 @@ settings change.
 
 ## MQTT and Home Assistant
 
-Set in the Device page. Home Assistant 2024.11 or later adds the meter by itself, from one message
+Set in the settings, under “Sending”. Home Assistant 2024.11 or later adds the meter by itself, from one message
 on `homeassistant/device/<id>/config`, where `homeassistant` is a setting (`mqtt.discovery`) for those who
 changed the discovery prefix. The topics start with `meter`, which can be changed too:
 
@@ -187,7 +187,7 @@ same goes for the services below.
 | InfluxDB 1, 2 or 3 | The values that are valid, with the tag `id` for all but the first |
 | Webhook | `POST` with a list of the same JSON as MQTT, one for each value, then `PUT` with the photo if asked. The key is in the header `APIKEY` |
 
-Saving the settings sends the last reading at once, and the Device page shows the answer.
+Saving a service sends it the last reading at once, and its line in “Sending” shows the answer.
 
 `tools/home-assistant` installs a Home Assistant for tests in Docker, with its MQTT server:
 `python start.py` starts it, and `python check.py <meter> <this computer>` connects the meter to it
@@ -226,8 +226,8 @@ On 1638 digits of 13 meters, in slightly different frames, all this together was
 another firmware for these boards, on 11 of these meters, is wrong for 24 % with its default model. A digit under a strong
 reflection can still be read wrong.
 
-Our models are the default ones. Those of other authors can be downloaded, or added as files, under “Meter and values” in
-the Device page. [How a meter is read](docs/reading.md#against-the-other-models) compares 280 of them. To compare them on
+Our models are the default ones. Those of other authors can be downloaded, or added as files, in the settings, under
+“Reading”, “Models”. [How a meter is read](docs/reading.md#against-the-other-models) compares 280 of them. To compare them on
 your own images:
 
     cargo run --release -p meter-reader --example labels -- <folder of labelled images> models/dig-*.tflite
@@ -276,7 +276,7 @@ also does when another Wi-Fi network is chosen.
 
 ## Inputs and outputs
 
-Chosen in the Device page. All outputs are off when the device starts.
+Chosen in the settings, under “Device”, “Connections”. All outputs are off when the device starts.
 
 | Role | |
 |---|---|
@@ -298,15 +298,15 @@ a ready-made module.
 ## Memory card
 
 With a card inserted before the start, the device keeps each photo and its log for 30 days, and a table of the
-readings for good; both can be changed in the Device page. The folder `meter` has one folder per day, with
+readings for good; both can be changed in the settings, under “Sending”, “Memory card”. The folder `meter` has one folder per day, with
 times in UTC: `2026-12-22/053728-valid.jpg` and `2026-12-22/readings.csv`.
 
-The device reads FAT32. New cards of 64 GB and more come in exFAT: the Device page then offers to format them,
+The device reads FAT32. New cards of 64 GB and more come in exFAT: the settings then offer to format them,
 which erases everything. It can also format a card that works. **Only tested in an emulator, with cards of
 64 MB, 8 GB and 64 GB; not with a real one yet.**
 
 To train a model with these photos, or to try another one on them, cut the digits and needles out on a
-computer. `backup.json` is made in the Device page:
+computer. `backup.json` is made in the settings, under “Device”, “Backup”:
 
     cargo run --release -p meter-app --example crops -- backup.json <card>/meter images
 
@@ -336,7 +336,7 @@ Do not hold it while switching the device on, which makes the chip wait for a fi
 no such button, so only the power counts there. If something else than a button is connected to pin 0, the button
 is ignored. Starts after a crash are not counted.
 
-The Device page also erases everything, under "Backup and reset", and can keep the Wi-Fi.
+The settings also erase everything, under “Device”, “Erase everything”, and can keep the Wi-Fi.
 
 ## Wi-Fi
 
@@ -351,7 +351,7 @@ minutes while a phone is on `Meter`. It does not try while someone uses its page
 
 A new device also joins an open network by itself, if a time server answers through it: many open
 networks belong to other devices, or first ask to accept some terms. `Meter` then stays too. Once a
-network was chosen, it only does this if asked to in the Device page. It remembers the open network that
+network was chosen, it only does this if asked to in the settings. It remembers the open network that
 led to the Internet, tries it first the next time, and stays on it during a failure of the Internet. Those
 that led nowhere are tried last.
 
@@ -392,34 +392,42 @@ When the exam fails, or after two such events within 6 hours, the Wi-Fi does not
 about 0.3 W. After a week the device tries again, as the router may have a new firmware, then after two, three and four
 weeks. If the losses go on as before, the rest was not the reason, and the Wi-Fi rests again.
 
-The Wi-Fi page tells all this, with the last 30 troubles: when, why, how long, and what solved them.
+“Lost connections”, in the settings of the network, tells all this, with the last 30 troubles: when, why, how long, and what solved them.
 
 Several access points on the same channel slow each other down: give them the channels 1, 6 and 11.
 
 ## Demonstration
 
-"Demonstration" in the Device page shows the pages as they are after a month of readings. The first
+“Demonstration”, in the settings of the device, shows the pages as they are after a month of readings. The first
 value is the one on the photo of another meter, `web/src/base/demo.webp`: 15.668, at each reading. The author of this project took it, and all its other
 numbers are blurred. Five weeks
 of made-up use lead to it, and move on with the time. The setup can be tried on it too: the places on the own
 meter stay. The device still reads its camera, for the other values, and `GET /api/last.jpg` still gives what it
 saw. Its own value and history are put aside, and come back at the end. Nothing made up is sent to InfluxDB, the
-webhook or the memory card, nor to MQTT unless a switch of this page asks for it: Home Assistant would
+webhook or the memory card, nor to MQTT unless a switch next to it asks for it: Home Assistant would
 keep these values in its history. It is off again at each start of a demonstration. By hand: `PUT /api/demo` with two bytes for each hour of a week, in thousandths of the unit,
 `PUT /api/demo/sent` with `true` or `false`, and `DELETE /api/demo`. The end of a
 demonstration also ends the use of a test photo: the device goes back to its camera.
 
+## The settings
+
+Five parts: “The meter”, “Reading”, “Sending”, “Network” and “Device”, then “Activity” and “Log”, which are only to look at.
+Each setting is a line with its name and its value; what explains and changes it opens under it. A change is saved at once,
+and can be undone for some seconds. Passwords, addresses of services and the name of the device wait for their button,
+as a typing mistake there could cut something off. Every line has its address, such as `#device/reading/pace`, and the
+addresses of before version 0.2 still lead to the right one.
+
 ## Activity
 
-The Device page opens "Activity": the load of both cores and the fast memory over the last minute, the
+“Activity” in the settings shows the load of both cores and the fast memory over the last minute, the
 tasks with their load and free stack, and how long each step of the last reading took. The measures
 come from port 81, `/monitor?<key>` with the key `live` of the state, so they also come during a
 reading. They are only taken while the page is open.
 
-## Speed and energy
+## Energy and speed
 
 The chip works at 240 MHz on the ESP32-S3 and at 160 MHz on the ESP32-CAM, as many of these lack power at full speed.
-"Speed and energy" in the Device page changes it to 80, 160 or 240 MHz. On the ESP32-S3 it also goes down to 80 MHz as
+“Energy and speed”, in the settings of the device, changes it to 80, 160 or 240 MHz. On the ESP32-S3 it also goes down to 80 MHz as
 soon as there is nothing to do; on the ESP32-CAM this is a choice. The Wi-Fi rests too, except
 while a page is open in front of someone or a new firmware arrives: what the device sends to Home Assistant, and the
 programs that ask for its value, do not wake it. Only the first answer to a page then comes later, by half a second on the
@@ -466,7 +474,7 @@ reading.
 
 ## Crashes
 
-After a crash, the Device page and the log show the reason, and the first reading only comes after 5
+After a crash, the settings and the log show the reason, and the first reading only comes after 5
 minutes: if it is the cause, this leaves the time to change the settings. If its main thread does not answer for 5
 minutes, the device restarts by itself, as after a crash. A camera that does not answer
 is started again before the next photo.
@@ -499,13 +507,13 @@ its version (from 0.1.1 on) and keeps the settings. GitHub Pages serves it, with
 
 **Afterwards**, the device asks GitHub for a new version once a day, 3 minutes after it starts at the
 earliest. It then tells in its pages, and installs it when asked to. It can also install it by itself, when
-nobody has its pages open, or never look: this is chosen in the Device page, "Update", where a file can be chosen too.
+nobody has its pages open, or never look: this is chosen in the settings, under “Device”, “Update”, where a file can be chosen too.
 The connection is encrypted, and GitHub only sees the address of the network.
 
 **Each version is signed.** The device only installs by itself a firmware that has the signature of the project
 (ECDSA on the P-256 curve, over the SHA-256 of the file). It checks it once the file is received and before it can
 ever start, with the public key that is in its own firmware. A file put in a release by someone else, or changed
-on the way, is refused, and the device stays as it is. A file that its owner chooses in the Device page is not
+on the way, is refused, and the device stays as it is. A file that its owner chooses in the settings is not
 checked this way: they chose it.
 
 A new version is only kept once it has run for a minute and joined the network, or answered a page. Otherwise
@@ -533,7 +541,7 @@ A board needs three things in its memory. Only the firmware changes from one ver
 
 The firmware is the same for both sizes of the ESP32-S3: only the map of the memory, and the size written in the bootloader, differ.
 
-To update a board by hand, in its Device page, "Update", choose `<chip>-firmware.bin` only. The bootloader and the partitions are never written again.
+To update a board by hand, in its settings, under "Device", "Update", choose `<chip>-firmware.bin` only. The bootloader and the partitions are never written again.
 
 The same text goes with each release: `.github/release-notes.md`.
 
@@ -566,7 +574,7 @@ are possible.
 
 There is one firmware by chip. At its first start it looks for the camera on the pins of each board that it knows, which
 tells the board, and remembers it: `firmware/device/src/boards.rs` has the pins of the camera, the lamp, the memory card
-and those that are free. "The board" in the Device page shows it, and can choose another one.
+and those that are free. “Board and camera” in the settings shows it, and can choose another one.
 
 | Chip | Board | Flash | Lamp |
 |---|---|---|---|
@@ -612,7 +620,7 @@ the firmware is the same, and only what starts it differs.
 The first build downloads ESP-IDF. On Windows, first set `CARGO_TARGET_DIR` to a short folder
 such as `C:\mt`, because ESP-IDF refuses long paths.
 
-The first installation needs USB. After that, make a file and choose it in the Device page:
+The first installation needs USB. After that, make a file and choose it in the settings, under “Device”, “Update”:
 
     espflash save-image --chip esp32s3 --flash-size 16mb <target folder>/xtensa-esp32s3-espidf/release/meter-device meter.bin
 

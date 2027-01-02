@@ -73,7 +73,7 @@ export function SetupPage() {
   const head = first ? wide.value ? <h1>{title}</h1>
     : <><TopBar back="#meter" label={t`Go on later`} title={title}><span class="soft">{step + 1} / {names.length}</span></TopBar>{steps}</>
     : wide.value ? <header class="setup-head"><h1>{title}</h1>{steps}</header>
-      : <><TopBar back="#device" label={t`Back to the settings`} title={title} />{steps}</>;
+      : <><TopBar back="#device/meter" label={t`Back to the settings`} title={title} />{steps}</>;
   return <>
     {first && wide.value && <div class="bar path"><Brand />{steps}<a href="#meter">{t`Go on later`}</a></div>}
     <Step key={name} head={head} work={work} first={first} next={() => go(step + 1)} show={show} change={() => change({})} />

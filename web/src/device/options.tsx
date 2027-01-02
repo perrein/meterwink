@@ -1,13 +1,12 @@
 // What can be adjusted in how the values are read.
 
-import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { call, type Night, type ValueConfig } from '../base/api';
+import { call, type Config, type ValueConfig } from '../base/api';
 import { Pick } from './care';
 import { addModel, Catalogue } from './catalogue';
 import { Typed } from '../parts/form';
-import { hourText, t } from '../base/i18n';
-import { detail, refresh, state } from '../base/store';
+import { t } from '../base/i18n';
+import { refresh, state } from '../base/store';
 import { Button, More, Row, Toggle, tell } from '../parts/ui';
 import { ValueChips, type Work } from '../setup/work';
 
@@ -29,7 +28,7 @@ function Models({ used }: { used: string[] }) {
   </>;
 }
 
-type Rule = ValueConfig['meter']['unreadable'];
+export type Rule = ValueConfig['meter']['unreadable'];
 /** What happens to a digit that cannot be read, in short and in full. */
 export const UNREADABLE: Record<Rule, [string, string]> = {
   replace_start: [t`replace it at the start only`, t`The first digits hardly ever change: the last one known stays, or 0 if it was never read. Elsewhere, the reading is refused.`],
@@ -76,37 +75,48 @@ function Rules({ value, change }: { value: ValueConfig; change: () => void }) {
   </div>;
 }
 
-/** When nothing should be used, for the history to tell whether something leaks. */
-export function NightRow({ night, set }: { night: Night; set: (night: Night) => void }) {
-  const hours = (label: string, key: 'from' | 'to', other: number) =>
-    <select aria-label={label} value={night[key]} onChange={e => set({ ...night, [key]: Number(e.currentTarget.value) })}>
-      {Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour} disabled={hour === other}>{hourText(new Date(2020, 0, 1, hour).getTime())}</option>)}
-    </select>;
-  return <Row label={t`Night`} text={t`Hours when nobody uses anything. If the meter still turns in each of them, there is a leak.`}>
-    {hours(t`Start of the night`, 'from', night.to)}
-    {hours(t`End of the night`, 'to', night.from)}
+type Chosen = Pick<Config, 'digit_model' | 'second_digit_model' | 'third_digit_model' | 'needle_model'>;
+function usualModels(): Chosen {
+  /** Our own ones, which the firmware names in this order. */
+  const ours = state.value?.included_models ?? [], [first = '', second = ''] = ours.filter(name => name.startsWith('dig-'));
+  return { digit_model: first, second_digit_model: second, third_digit_model: '', needle_model: ours.find(name => name.startsWith('ana-')) ?? '' };
+}
+/** Whether others than our own models are chosen. */
+export const isUnusual = (chosen: Chosen) => {
+  const usual = usualModels();
+  return usual.digit_model !== '' && (Object.keys(usual) as (keyof Chosen)[]).some(key => chosen[key] !== usual[key]);
+};
+
+/** Chooses the models, adds and removes some. */
+export function ModelChoice({ chosen, set }: { chosen: Chosen; set: (part: Partial<Chosen>) => void }) {
+  const { digit_models = [], needle_models = [] } = state.value ?? {};
+  const model = (label: string, names: string[], key: keyof Chosen) => names.length > 1 && <Row label={label} control>
+    <select value={chosen[key]} onChange={e => {
+      const before = chosen[key], wanted = e.currentTarget.value, part: Partial<Chosen> = { [key]: wanted };
+      // The same model twice would bring nothing: they swap.
+      for (const other of ['digit_model', 'second_digit_model', 'third_digit_model'] as const) if (wanted && other !== key && chosen[other] === wanted) part[other] = before;
+      set(part);
+    }}>{names.map(name => <option key={name} value={name}>{name || t`none`}</option>)}</select>
   </Row>;
+  // Not the first one, which must stay.
+  const others = ['', ...digit_models.filter(name => name !== chosen.digit_model)];
+  return <>
+    <div>
+      {model(t`Model for the digits`, digit_models, 'digit_model')}
+      {digit_models.length > 1 && model(t`Second opinion on the digits`, others, 'second_digit_model')}
+      {digit_models.length > 2 && model(t`Third opinion on the digits`, others, 'third_digit_model')}
+      {model(t`Model for the needles`, needle_models, 'needle_model')}
+    </div>
+    {isUnusual(chosen) && <div class="actions"><button type="button" onClick={() => set(usualModels())}>{t`Back to the default models`}</button></div>}
+    <Models used={[chosen.digit_model, chosen.second_digit_model, chosen.third_digit_model, chosen.needle_model]} />
+  </>;
 }
 
-/** The options of the value being worked on, and the models of all. `children` are before the advanced ones. */
-export function Options({ work, change, children }: { work: Work; change: () => void; children?: ComponentChildren }) {
+/** The options of the value being worked on, and the models of all. */
+export function Options({ work, change }: { work: Work; change: () => void }) {
   const { draft } = work, value = draft.values[work.current]!, { meter } = value;
   const numeric = (value: number | string, set: (value: number) => void, min: number, max: number | undefined, step: number | 'any') =>
     <Typed type="number" value={value} min={min} max={max} step={step} set={text => { if (text) { set(Number(text)); change(); } }} />;
-  const { digit_models = [], needle_models = [], included_models = [] } = state.value ?? {};
-  /** Our own ones, which the firmware names in this order. */
-  const [first = '', second = ''] = included_models.filter(name => name.startsWith('dig-')), needles = included_models.find(name => name.startsWith('ana-')) ?? '';
-  const usual = { digit_model: first, second_digit_model: second, third_digit_model: '', needle_model: needles };
-  const unusual = included_models.length > 0 && (Object.keys(usual) as (keyof typeof usual)[]).some(key => draft[key] !== usual[key]);
-  const model = (label: string, names: string[], key: 'digit_model' | 'second_digit_model' | 'third_digit_model' | 'needle_model') => names.length > 1 && <Row label={label} control>
-    <select value={draft[key]} onChange={e => {
-      const before = draft[key], chosen = e.currentTarget.value;
-      // The same model twice would bring nothing: they swap.
-      for (const other of ['digit_model', 'second_digit_model', 'third_digit_model'] as const) if (chosen && draft[other] === chosen) draft[other] = before;
-      draft[key] = chosen;
-      change();
-    }}>{names.map(name => <option key={name} value={name}>{name || t`none`}</option>)}</select>
-  </Row>;
   const flag = (label: string, key: 'extended_resolution' | 'ignore_leading_unreadable' | 'check_digit_changes', text?: string) =>
     <Toggle label={label} text={text} value={meter[key]} set={value => { meter[key] = value; change(); }} />;
 
@@ -128,8 +138,7 @@ export function Options({ work, change, children }: { work: Work; change: () => 
     <div>
       <Row label={t`Photos at most for one reading`} text={t`Another one is taken at once when a reading is refused.`} control>{numeric(draft.attempts, v => { draft.attempts = v; }, 1, 5, 1)}</Row>
     </div>
-    {children}
-    <More title={t`Advanced settings`} shown={detail.value === 'models'}>
+    <More title={t`Advanced settings`}>
       <div>
         {flag(t`Add a digit from the position of the last digit or needle`, 'extended_resolution')}
         <Row label={t`Move the decimal point to the right by`} control>{numeric(meter.decimal_shift, v => { meter.decimal_shift = v; }, -9, 9, 1)}</Row>
@@ -140,15 +149,7 @@ export function Options({ work, change, children }: { work: Work; change: () => 
         {flag(t`Correct inconsistent changes of digits`, 'check_digit_changes')}
       </div>
       {draft.values.length > 1 && <h3>{t`For all values`}</h3>}
-      <div>
-        {model(t`Model for the digits`, digit_models, 'digit_model')}
-        {/* Not the first one, which must stay. */}
-        {digit_models.length > 1 && model(t`Second opinion on the digits`, ['', ...digit_models.filter(name => name !== draft.digit_model)], 'second_digit_model')}
-        {digit_models.length > 2 && model(t`Third opinion on the digits`, ['', ...digit_models.filter(name => name !== draft.digit_model)], 'third_digit_model')}
-        {model(t`Model for the needles`, needle_models, 'needle_model')}
-      </div>
-      {unusual && <div class="actions"><button type="button" onClick={() => { Object.assign(draft, usual); change(); }}>{t`Back to the default models`}</button></div>}
-      <Models used={[draft.digit_model, draft.second_digit_model, draft.third_digit_model, draft.needle_model]} />
+      <ModelChoice chosen={draft} set={part => { Object.assign(draft, part); change(); }} />
     </More>
   </>;
 }

@@ -6,10 +6,11 @@ import { type Memory, type Monitor, type Space, type State } from '../base/api';
 import { shape } from '../parts/flow';
 import { present } from '../base/energy';
 import { duration, number, t } from '../base/i18n';
-import { LastLines } from '../device/log';
-import { inWatts } from '../device/power';
-import { config, readNow, state, step, wide } from '../base/store';
-import { Button, Loading, More, TopBar, Wait } from '../parts/ui';
+import { config, readNow, state, step } from '../base/store';
+import type { PartProps } from '../parts/lines';
+import { Button, More, Wait } from '../parts/ui';
+import { LastLines } from './log';
+import { inWatts } from './power';
 
 /** What each task does. The others are of the system. */
 const ROLES: Record<string, string> = {
@@ -120,11 +121,6 @@ function takes() {
 const Facts = () => <>{[
   temperature.value !== null && `${number(temperature.value, 0)}\u00a0°C`, takes() && t`about ${takes()} now`, t`on for ${duration(state.value?.device.uptime ?? 0)}`,
 ].filter(Boolean).join(', ')}</>;
-const Pause = () => <Button kind="light" aria-pressed={paused.value} act={() => { paused.value = !paused.value; }}>{paused.value ? t`Go on` : t`Pause`}</Button>;
-
-/** What the bar shows on this page. */
-export const MonitorNews = () => <><p><Facts /></p><Button kind="light" disabled={step.value !== null} act={readNow}>{t`Read`}</Button><Pause /></>;
-
 /** Those that people know. The others are of the system. */
 const MAIN = ['main', 'helper', 'wifi', 'httpd', 'mqtt_task', 'cam_task'];
 
@@ -138,9 +134,9 @@ const Tasks = ({ tasks }: { tasks: Load[] }) => <table class="tasks">
   </tr>)}</tbody>
 </table>;
 
-export function MonitorPage() {
+export function ActivityPart({ device }: PartProps) {
   const [failed, setFailed] = useState(false);
-  const device = state.value, key = device?.live;
+  const key = device.live;
   useEffect(() => {
     if (paused.value || !key) return;
     // Nobody measured while the page was closed. The last one stays until the next.
@@ -168,30 +164,32 @@ export function MonitorPage() {
     return () => { running = false; };
   }, [paused.value, key]);
 
-  if (!device) return <Loading />;
   const last = samples.value.at(-1), monitor = last?.monitor;
   const trouble = !key ? t`The device cannot be followed at the moment. Restart it.` : failed ? t`The device does not answer. Check that it is on and on the same network.` : null;
   const cores = last?.cores ?? [];
   const main = MAIN.map(name => last?.tasks.find(task => task.name === name)).filter(task => task !== undefined);
   return <>
+    <div class="between now">
+      <p class="soft"><Facts /></p>
+      <div class="actions">
+        <Button disabled={step.value !== null} act={readNow}>{t`Read`}</Button>
+        <Button aria-pressed={paused.value} act={() => { paused.value = !paused.value; }}>{paused.value ? t`Go on` : t`Pause`}</Button>
+      </div>
+    </div>
+    {trouble ? <p class="message">{trouble}</p> : !last && <Wait />}
     <section class="stage activity">
-      {wide.value ? <header><h1>{t`Activity`}</h1><p>{t`The last minute, until now`}</p></header>
-        : <TopBar back="#device" label={t`Back to the settings`} title={t`Activity`}>
-          <span>{[takes(), temperature.value !== null && `${number(temperature.value, 0)}\u00a0°C`].filter(Boolean).join(', ')}</span>
-        </TopBar>}
-      {trouble ? <p class="message">{trouble}</p> : !last && <Wait />}
-      {wide.value && <div class="cores">
+      <div class="cores">
+        <p>{t`The last minute, until now`}</p>
         {cores.map((_, core) => <Core key={core} name={t`Core ${core + 1}`} values={samples.value.map(sample => sample.cores[core]!)} />)}
-      </div>}
+      </div>
       {monitor && <div class="vats">
-        {!wide.value && cores.map((load, core) => <Vat key={core} name={t`Core ${core + 1}`} part={load} text={t`busy`} />)}
         <Used name={t`Fast memory`} memory={monitor.internal} />
-        {wide.value && <Used name={t`Large memory`} memory={monitor.external} />}
+        <Used name={t`Large memory`} memory={monitor.external} />
         <Filled name={t`Storage`} space={monitor.storage} />
-        {wide.value && <Filled name={t`Firmware`} space={monitor.firmware} />}
+        <Filled name={t`Firmware`} space={monitor.firmware} />
       </div>}
     </section>
-    <div class="blocks half">
+    <div class="halves">
       <section>
         <h2>{t`What keeps the board busy`}</h2>
         {last && monitor && <>

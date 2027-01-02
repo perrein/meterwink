@@ -5,10 +5,11 @@ import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { call, get, type Config, type Trouble } from '../base/api';
 import { PROBLEMS } from '../parts/counter';
-import { saveSettings } from '../parts/form';
+import { change } from '../parts/form';
+import { Line, Lines, type PartProps } from '../parts/lines';
 import { LANGUAGE, inside, t, written } from '../base/i18n';
 import { config, state } from '../base/store';
-import { Button, Row, Segments, download, tell } from '../parts/ui';
+import { Button, Choice, Segments, download } from '../parts/ui';
 
 /** What a line is about. */
 type Area = 'wifi' | 'reading' | 'sending' | 'device';
@@ -122,8 +123,14 @@ export function LastLines() {
   return <>
     <h2>{t`Log`}</h2>
     {text ? <List all={lines(text).slice(0, 4)} /> : text !== null && <p class="soft">{t`Nothing yet`}</p>}
-    <a href="#device/board">{t`The whole log`}</a>
+    <a href="#device/log">{t`The whole log`}</a>
   </>;
+}
+
+/** What the menu says of it: the last thing that happened. */
+export function LastLine() {
+  const line = lines(useLog(state.value?.last[0]?.time))[0];
+  return <>{line ? `${line.when.replace(/(:\d\d):\d\d/, '$1')}, ${inside(line.text)}` : t`what happened`}</>;
 }
 
 /** Only the server of a web address: what follows can be a secret. */
@@ -137,35 +144,41 @@ async function diagnose(text: string) {
   download('meterwink-diagnostic.txt', 'text/plain', [...pieces, `== log\n${text}`].join('\n'));
 }
 
+/** How many lines are shown before someone asks for more. */
+const FEW = 30;
+const LEVELS: Record<Config['log'], string> = { problems: t`only problems`, normal: t`what matters`, everything: t`every detail` };
+
 /** The last things that the device noted. It follows the device. */
-export function Log() {
+export function LogPart({ settings: { log: level } }: PartProps) {
   const [shown, show] = useState<'all' | 'bad'>('all');
   const [area, setArea] = useState<'all' | Area>('all');
   const [words, setWords] = useState('');
+  const [whole, setWhole] = useState(false);
   // The device tells its state at least every ten seconds.
   const text = useLog(state.value), all = lines(text), wanted = words.trim().toLowerCase();
-  const chosen = all.filter(line => (shown === 'all' || line.bad) && (area === 'all' || line.area === area) && line.text.toLowerCase().includes(wanted));
-  const detail = config.value?.log;
+  const found = all.filter(line => (shown === 'all' || line.bad) && (area === 'all' || line.area === area) && line.text.toLowerCase().includes(wanted));
+  const chosen = whole || wanted ? found : found.slice(0, FEW);
   return <>
-    {detail && <Row label={t`What is noted`} text={detail === 'everything' && t`Only to look for a problem: there is room for the last 200 lines.`} control wide={detail === 'everything'}>
-      <select value={detail} onChange={e => { void saveSettings({ log: e.currentTarget.value as Config['log'] }).catch(error => tell(error.message)); }}>
-        <option value="problems">{t`only problems`}</option>
-        <option value="normal">{t`what matters`}</option>
-        <option value="everything">{t`every detail`}</option>
-      </select>
-    </Row>}
-    <Segments label={t`Lines to show`} names={{ all: t`Everything`, bad: t`Problems` }} value={shown} set={show} />
     <div class="sieve">
+      <Segments label={t`Lines to show`} names={{ all: t`Everything`, bad: t`Problems` }} value={shown} set={show} />
       <select aria-label={t`What the lines are about`} value={area} onChange={e => setArea(e.currentTarget.value as typeof area)}>
         {Object.entries(AREAS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
       </select>
       <input type="search" aria-label={t`Words to find`} placeholder={t`Words to find`} value={words} onInput={e => setWords(e.currentTarget.value)} />
     </div>
-    <div class="log" tabIndex={0}>{chosen.length ? <List all={chosen} /> : text !== null && <p class="soft">{!text ? t`Nothing yet` : wanted || area !== 'all' ? t`No such line.` : t`No problem noted.`}</p>}</div>
-    <div class="actions">
-      <Button disabled={!text} act={() => download('log.txt', 'text/plain', text!)}>{t`Save to a file`}</Button>
-      <Button disabled={!text} act={() => diagnose(text!)}>{t`Diagnostic file`}</Button>
+    <div class="log">
+      {chosen.length ? <>{chosen[0]!.day && <h2>{chosen[0]!.day}</h2>}<List all={chosen} /></> : text !== null && <p class="soft">{!text ? t`Nothing yet` : wanted || area !== 'all' ? t`No such line.` : t`No problem noted.`}</p>}
+      {chosen.length < found.length && <Button act={() => setWhole(true)}>{t`Show the ${found.length - chosen.length} others`}</Button>}
     </div>
-    <p class="soft">{t`The diagnostic file adds the settings and the troubles of the Wi-Fi, to ask someone for help. It has the names of your networks, but no password.`}</p>
+    <Lines>
+      <Line id="level" name={t`What is noted`} value={LEVELS[level]} help={t`What matters is enough, except to look for a problem.`}>
+        <Choice label={t`What is noted`} hidden value={level} names={Object.entries(LEVELS) as [Config['log'], string][]} set={log => change({ log })} />
+        {level === 'everything' && <p class="soft">{t`Only to look for a problem: there is room for the last 200 lines.`}</p>}
+      </Line>
+      <Line id="file" name={t`Log in a file`} help={t`All the lines, as the device noted them.`}
+        quick={<Button disabled={!text} act={() => download('log.txt', 'text/plain', text!)}>{t`Save`}</Button>} />
+      <Line id="diagnostic" name={t`Diagnostic file`} help={t`The diagnostic file adds the settings and the troubles of the Wi-Fi, to ask someone for help. It has the names of your networks, but no password.`}
+        quick={<Button disabled={!text} act={() => diagnose(text!)}>{t`Save`}</Button>} />
+    </Lines>
   </>;
 }

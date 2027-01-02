@@ -7,7 +7,6 @@ import { DevicePage } from './device/device';
 import { HistoryPage } from './pages/history';
 import { CODE, duration, subject, t, written } from './base/i18n';
 import { MeterPage, ReadNow, When } from './pages/meter';
-import { MonitorNews, MonitorPage } from './pages/monitor';
 import { ReadingPage } from './pages/reading';
 import { SetupPage } from './setup/setup';
 import { LockedPage } from './pages/locked';
@@ -19,15 +18,15 @@ import { Brand, Button, Icon, Notice, PROJECT, type IconName } from './parts/ui'
 
 type Tab = 'meter' | 'history' | 'device';
 /** The pages without a tab of their own belong to another one. */
-const TAB: Record<Page, Tab> = { meter: 'meter', reading: 'meter', history: 'history', device: 'device', setup: 'device', monitor: 'device', start: 'device' };
+const TAB: Record<Page, Tab> = { meter: 'meter', reading: 'meter', history: 'history', device: 'device', setup: 'device', start: 'device' };
 const CONTENT: Record<Page, ComponentType> =
-  { meter: MeterPage, reading: ReadingPage, history: HistoryPage, device: DevicePage, setup: SetupPage, monitor: MonitorPage, start: StartPage };
+  { meter: MeterPage, reading: ReadingPage, history: HistoryPage, device: DevicePage, setup: SetupPage, start: StartPage };
 
 function Bar() {
   const current = page.value, tab = TAB[current], values = config.value?.values ?? [];
   const last = state.value?.last.find(last => last.id === chosen.value?.id);
   const tabs: [Tab, IconName, string][] = [
-    ['meter', values.length === 1 ? values[0]!.kind : 'other', subject(values)], ['history', 'history', t`History`], ['device', 'device', t`Device`],
+    ['meter', values.length === 1 ? values[0]!.kind : 'other', subject(values)], ['history', 'history', t`History`], ['device', 'device', t`Settings`],
   ];
   return <div class="bar">
     {wide.value && <Brand />}
@@ -36,7 +35,7 @@ function Bar() {
         onClick={() => { if (name === current) scrollTo({ top: 0, behavior: 'smooth' }); }}><Icon name={icon} /><span>{text}</span>{name === 'device' && state.value?.update?.found && <i class="dot" title={t`A new version is available`} />}</a>)}</nav>
     {wide.value && <Strip />}
     {wide.value && state.value?.configured && <div class="news" role="status">
-      {current === 'monitor' ? <MonitorNews /> : current === 'meter' || step.value || !last?.value ? <><p><When /></p>{current === 'meter' && <ReadNow />}</>
+      {current === 'meter' || step.value || !last?.value ? <><p><When /></p>{current === 'meter' && <ReadNow />}</>
         : <p><strong>{written(last.value)} {chosen.value!.unit}</strong>{age.value !== null && `, ${age.value < 5 ? t`read just now` : t`read ${duration(age.value)} ago`}`}</p>}
     </div>}
   </div>;
@@ -72,7 +71,7 @@ document.documentElement.lang = CODE;
 effect(() => { document.title = config.value ? `${subject(config.value.values)} – ${PROJECT}` : PROJECT; });
 // The bar of the phone has the colour of what is under it.
 effect(() => {
-  const blue = ['meter', 'history', 'monitor', 'start'].includes(page.value) || wide.value || !!state.value?.locked;
+  const blue = ['meter', 'history', 'start'].includes(page.value) || wide.value || !!state.value?.locked;
   document.querySelector('meta[name=theme-color]')!.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue(blue ? '--deep' : '--paper').trim());
 });
 start();

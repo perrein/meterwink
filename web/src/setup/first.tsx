@@ -12,7 +12,7 @@ import { save, type StepProps } from './work';
 
 type Kind = ValueConfig['kind'];
 /** With the units that such meters show, the usual one first. */
-const KINDS: Record<Kind, [name: string, units: string[]]> = {
+export const KINDS: Record<Kind, [name: string, units: string[]]> = {
   water: [t`Water`, ['m³', 'L', 'gal', 'ft³']],
   gas: [t`Gas`, ['m³', 'ft³', 'kWh']],
   energy: [t`Energy`, ['kWh', 'MWh', 'GJ']],

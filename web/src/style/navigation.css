@@ -4,8 +4,6 @@
 .topbar h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(1rem, 5.2vw, 1.3125rem); line-height: 1.4; }
 .topbar .round { background: none; color: var(--link); }
 .stage .topbar { align-items: center; gap: .25rem; }
-.activity .topbar { margin: 0 -1.5rem; background: var(--deep); padding-right: 1.5rem; }
-.activity .topbar > a { color: #fff; }
 .setting > .topbar, .work .topbar { margin: 0 -1.5rem; }
 
 /* Pages: under the thumb on a phone, at the top of a wide screen */

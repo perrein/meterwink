@@ -29,7 +29,7 @@ export function StartPage() {
       {!trying && <h2>{t`Networks around the device`}</h2>}
       {refused && !trying && <p class="message"><strong>{t`${refused} refuses the password`}</strong>{t`Choose this network again and type its password.`}</p>}
       <Search trying={setTrying} />
-      {!trying && <a href="#device/wifi">{t`Go on without Wi-Fi`}</a>}
+      {!trying && <a href="#device/network/alone">{t`Go on without Wi-Fi`}</a>}
     </div>
     <Bend />
   </section>;

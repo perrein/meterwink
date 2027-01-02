@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { get, post, type State } from '../base/api';
 import { t } from '../base/i18n';
 import { away, forgetKept } from '../base/store';
+import { Line } from '../parts/lines';
 import { Button, Dialog, Toggle } from '../parts/ui';
 
 /** Waits until the device is there again, as new, then opens it as if for the first time. */
@@ -18,7 +19,7 @@ async function begin() {
   location.reload();
 }
 
-export function EraseSection({ save }: { save: () => Promise<unknown> }) {
+export function EraseLine({ name, save }: { name: string; save: () => Promise<unknown> }) {
   const [asking, setAsking] = useState(false);
   const [keep, setKeep] = useState(true);
   const [erased, setErased] = useState(false);
@@ -29,9 +30,7 @@ export function EraseSection({ save }: { save: () => Promise<unknown> }) {
     return () => { away.value = false; };
   }, [erased]);
   const erase = async () => { await post('reset', { keep_wifi: keep }); setErased(true); };
-  return <>
-    <h2>{t`Start again from nothing`}</h2>
-    <p class="soft">{t`To give the device to someone, or to put it in front of another meter.`}</p>
+  return <Line id="erase" name={name} help={t`To give the device to someone, or to put it in front of another meter.`}>
     <div class="actions"><Button kind="danger" act={() => setAsking(true)}>{t`Erase everything`}</Button></div>
     {asking && <Dialog close={() => setAsking(false)}>
       {erased ? <div class="stack" role="status">
@@ -48,5 +47,5 @@ export function EraseSection({ save }: { save: () => Promise<unknown> }) {
         </div>
       </>}
     </Dialog>}
-  </>;
+  </Line>;
 }

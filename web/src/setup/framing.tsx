@@ -6,7 +6,7 @@ import { FrameEditor } from './editor';
 import { plain, t } from '../base/i18n';
 import { drawTurned, findMarkers, wholes } from '../base/photos';
 import { wide } from '../base/store';
-import { Button, Dialog, Field, Icon, More, Range, Row, Toggle } from '../parts/ui';
+import { Button, Dialog, Field, More, Range, Stepper, Toggle } from '../parts/ui';
 import { ValueChips, type StepProps, type Work } from './work';
 
 /** Most digits, and most needles, that the device accepts. */
@@ -83,13 +83,6 @@ function Contents({ work, areas, reds = 0, chosen, choose }: ContentsProps) {
   </div>;
 }
 
-interface StepperProps { label: string; text: string; value: number; least?: number; most: number; set: (value: number) => void; less: string; more: string }
-const Stepper = ({ label, text, value, least = 0, most, set, less, more }: StepperProps) => <Row label={label} text={text}><span class="stepper">
-  <Button kind="round" aria-label={less} disabled={value <= least} act={() => set(value - 1)}><Icon name="minus" /></Button>
-  <output>{value}</output>
-  <Button kind="round" aria-label={more} disabled={value >= most} act={() => set(value + 1)}><Icon name="plus" /></Button>
-</span></Row>;
-
 /** Most values that the device accepts. */
 const VALUES = 4;
 
@@ -154,7 +147,7 @@ export function FramingStep({ head, work, change, first, show }: StepProps) {
       </div>
       <div class="dock">
         <Button kind="main" act={() => show('check')}>{t`Read to check`}</Button>
-        {wide.value && !first && <a class="button" href="#device">{t`Cancel`}</a>}
+        {wide.value && !first && <a class="button" href="#device/meter">{t`Cancel`}</a>}
       </div>
       <div>
         <More title={t`More settings`}>

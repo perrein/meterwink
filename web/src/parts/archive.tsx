@@ -4,10 +4,11 @@ import { useEffect, useState } from 'preact/hooks';
 import { get, post, type Archive, type State } from '../base/api';
 import { PROBLEMS } from './counter';
 import { LANGUAGE, clock, number, t } from '../base/i18n';
-import { SaveBar, saveSettings, useForm } from './form';
+import { Written, change } from './form';
+import { Line } from './lines';
 import { WhichPhotos } from '../device/services';
 import { refresh, state } from '../base/store';
-import { Button, Dialog, Icon, More, Row, Toggle, Wait, tell } from './ui';
+import { Ask, Button, Dialog, Field, Icon, Row, Toggle, Wait, tell } from './ui';
 import { startOfDay } from '../base/usage';
 
 export interface Shot { url: string; time: number; status: string }
@@ -93,60 +94,63 @@ export function Photos() {
   </section>;
 }
 
-const gigabytes = (bytes: number) => t`${number(bytes / 2 ** 30, 1)} GB`;
-
-export function CardSection({ settings, state }: { settings: Archive; state: State }) {
-  const { form, change, text: _, secret: __, ...bar } = useForm(settings);
-  const { card, archive } = state;
-  const days = (key: 'photo_days' | 'reading_days') => <Row label={t`Delete them after`} text={t`In days. 0 keeps them all.`} control>
-    <input type="number" min={0} max={3650} value={form[key]} onInput={e => change({ [key]: Number(e.currentTarget.value) })} />
-  </Row>;
-  return <>
-    {!card ? <section>
-      <p>{t`No card found. With one, the device keeps each photo, and a table of the readings for years.`}</p>
-      <ol class="how">
-        <li>{t`Take any card, even a used one.`}</li>
-        <li>{t`Switch off the device, and put the card in its slot.`}</li>
-        <li>{t`Switch it on again. If the card has another format, the device offers to format it here.`}</li>
-      </ol>
-    </section> : !card.ready ? <section>
-      <p class="message"><strong>{t`The device cannot read this card`}</strong>{t`It is in another format, or damaged. Formatting makes it ready, and erases all that is on it.`}</p>
-      <Format size={card.size} main />
-    </section> : <><section><form class="stack" onSubmit={e => e.preventDefault()}>
-      <div>
-        <Row label={t`Free`}>{t`${gigabytes(card.free)} of ${gigabytes(card.size)}`}</Row>
-        {archive.state === 'failed' && <Row label={t`State`}><strong class="bad">{t`Not saved: ${archive.detail}`}</strong></Row>}
-        <WhichPhotos label={t`Keep the photos`} value={form.photos} set={photos => change({ photos })} />
-        {form.photos !== 'never' && days('photo_days')}
-        <Toggle label={t`Keep a table of the readings`} value={form.readings} set={readings => change({ readings })} />
-        {form.readings && days('reading_days')}
-      </div>
-        <SaveBar {...bar} save={() => saveSettings({ archive: form })} />
-      </form></section>
-      <section><More title={t`Format the card`}>
-        <p class="soft">{t`To start again with an empty card, or when it often fails.`}</p>
-        <Format size={card.size} />
-      </More></section></>}
-  </>;
+/** The last table of the readings on the card. */
+export async function saveTable() {
+  const { days } = await get<{ days: string[] }>('archive');
+  // A day that just began may not have one yet.
+  for (const name of days.slice(-3).reverse()) {
+    const { files } = await get<{ files: string[] }>(`archive/${name}`), file = files.find(file => file.endsWith('.csv'));
+    if (file) { Object.assign(document.createElement('a'), { href: `/api/archive/${name}/${file}`, download: `${name}-${file}` }).click(); return; }
+  }
+  tell(t`There is no table on the card yet.`);
 }
 
-function Format({ size, main }: { size: number; main?: boolean }) {
-  const [asking, setAsking] = useState(false);
-  const format = async () => {
-    await post('card/format');
-    await refresh();
-    setAsking(false);
-    tell(t`The card is ready`);
-  };
-  return <>
-    <div class="actions"><Button kind={main ? 'main' : 'danger'} act={() => setAsking(true)}>{t`Format the card`}…</Button></div>
-    {asking && <Dialog close={() => setAsking(false)}>
-      <h2>{t`Erase this card of ${gigabytes(size)}?`}</h2>
-      <p>{t`All its photos, tables and other files are deleted for good. The history and the settings of the device stay.`}</p>
-      <div class="actions">
-        <Button act={() => setAsking(false)}>{t`Cancel`}</Button>
-        <Button kind="danger" act={format}>{t`Erase and format`}</Button>
+const gigabytes = (bytes: number) => t`${number(bytes / 2 ** 30, 1)} GB`;
+
+export function CardLine({ settings, state: { card, archive } }: { settings: Archive; state: State }) {
+  const set = (part: Partial<Archive>) => change({ archive: { ...settings, ...part } });
+  const days = (label: string, key: 'photo_days' | 'reading_days') => <Field label={label}>
+    <Written value={settings[key]} number={[0, 3650]} inputMode="numeric" set={text => set({ [key]: Math.round(Number(text)) })} />
+  </Field>;
+  const failed = archive.state === 'failed', wrong = failed || card?.ready === false;
+  return <Line id="card" name={t`Memory card`} warns={wrong} value={!card ? t`absent` : !card.ready ? t`to format` : failed ? t`does not save` : t`${number(card.free / 2 ** 30, 1)} GB free`}
+    help={t`It keeps the photos and a table of the readings for years.`}>
+    {!card ? <ol class="guide">
+      <li>{t`Take any card, even a used one.`}</li>
+      <li>{t`Switch off the device, and put the card in its slot.`}</li>
+      <li>{t`Switch it on again. If the card has another format, the device offers to format it here.`}</li>
+    </ol> : !card.ready ? <>
+      <p>{t`It is in another format, or damaged. Formatting makes it ready, and erases all that is on it.`}</p>
+      <Format size={card.size} kind="main" />
+    </> : <>
+      <div>
+        <Row label={t`Free`}>{t`${gigabytes(card.free)} of ${gigabytes(card.size)}`}</Row>
+        {failed && <Row label={t`State`}><strong class="bad">{t`Not saved: ${archive.detail}`}</strong></Row>}
       </div>
-    </Dialog>}
+      <WhichPhotos label={t`Keep the photos`} value={settings.photos} set={photos => set({ photos })} />
+      {settings.photos !== 'never' && days(t`Delete the photos after, in days (0 keeps them all)`, 'photo_days')}
+      <div><Toggle label={t`Keep a table of the readings`} value={settings.readings} set={readings => set({ readings })} /></div>
+      {settings.readings && days(t`Delete the readings after, in days (0 keeps them all)`, 'reading_days')}
+      <Format size={card.size} />
+      <p class="soft">{t`To start again with an empty card, or when it often fails.`}</p>
+    </>}
+  </Line>;
+}
+
+/** Before all the rest: nothing is kept until it is formatted. */
+export const CardProblem = ({ size }: { size: number }) => <div class="message">
+  <h2>{t`The device cannot read this card`}</h2>
+  <p>{t`It is in another format, or damaged. Formatting makes it ready, and erases all that is on it.`}</p>
+  <Format size={size} kind="strong" />
+</div>;
+
+function Format({ size, kind = 'danger' }: { size: number; kind?: 'danger' | 'main' | 'strong' }) {
+  const [asking, setAsking] = useState(false);
+  return <>
+    <div class="actions"><Button kind={kind} act={() => setAsking(true)}>{t`Format the card`}…</Button></div>
+    {asking && <Ask title={t`Erase this card of ${gigabytes(size)}?`} yes={t`Erase and format`} danger close={() => setAsking(false)}
+      act={async () => { await post('card/format'); await refresh(); tell(t`The card is ready`); }}>
+      <p>{t`All its photos, tables and other files are deleted for good. The history and the settings of the device stay.`}</p>
+    </Ask>}
   </>;
 }

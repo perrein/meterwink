@@ -72,20 +72,17 @@ input:not([type=checkbox], [type=range], [type=color]), select, textarea {
 .field :is(input, textarea, select) { width: 100%; font-weight: 400; }
 textarea { resize: vertical; }
 .sieve { display: flex; flex-wrap: wrap; gap: .5rem; }
-.sieve > * { flex: 1 1 9rem; min-width: 0; }
-.log { max-height: 24rem; padding: .75rem 1rem 1.75rem; mask: linear-gradient(#000 calc(100% - 2rem), transparent); overflow: auto; border-radius: .5rem; background: var(--pale); }
-.aside .segments { background: var(--paper); }
-.aside .segments button[aria-pressed] { background: none; }
+.sieve > * { flex: 1 1 12rem; min-width: 0; }
+.log { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; min-height: 12rem; }
+.log h2 { font-size: 1rem; }
+.log h2::first-letter { text-transform: uppercase; }
+.log > ul { width: 100%; }
 .range { display: flex; flex-direction: column; font-weight: 600; }
 .range span { display: flex; justify-content: space-between; }
 .range em { color: var(--soft); font-style: normal; font-weight: 400; }
 .range input { --knob: 1.5rem; appearance: none; width: 100%; height: 2.75rem; margin: 0; background: linear-gradient(to right, var(--main) calc(var(--knob) / 2 + var(--at) * (100% - var(--knob))), var(--line) 0) center / 100% .375rem no-repeat; cursor: pointer; }
 .range input::-webkit-slider-thumb { appearance: none; width: var(--knob); height: var(--knob); border: .25rem solid var(--paper); border-radius: 50%; background: var(--main); box-shadow: 0 0 0 2px var(--main); }
 .range input::-moz-range-thumb { box-sizing: border-box; width: var(--knob); height: var(--knob); border: .25rem solid var(--paper); border-radius: 50%; background: var(--main); box-shadow: 0 0 0 2px var(--main); }
-.inline { display: flex; align-items: flex-end; gap: .625rem; }
-.inline .field { flex: 0 1 16rem; min-width: 0; }
-.inline .field span { white-space: nowrap; }
-.inline > button { flex: none; min-height: 3rem; }
 
 .row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.75rem; padding: .375rem 0; border-top: 1px solid var(--line); }
 .row .grow { flex: 1; font-weight: 600; }

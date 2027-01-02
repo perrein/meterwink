@@ -924,7 +924,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "meter-app"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "log",
@@ -941,14 +941,14 @@ dependencies = [
 
 [[package]]
 name = "meter-core"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "libm",
 ]
 
 [[package]]
 name = "meter-device"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "embuild",
  "esp-idf-svc",
@@ -964,11 +964,11 @@ dependencies = [
 
 [[package]]
 name = "meter-jpeg"
-version = "0.1.4"
+version = "0.2.0"
 
 [[package]]
 name = "meter-ocr"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "bytemuck",
  "libm",
@@ -976,7 +976,7 @@ dependencies = [
 
 [[package]]
 name = "meter-reader"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "meter-core",
  "meter-ocr",
@@ -985,7 +985,7 @@ dependencies = [
 
 [[package]]
 name = "meter-vision"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "libm",
 ]

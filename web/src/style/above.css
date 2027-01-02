@@ -21,9 +21,11 @@ dialog::backdrop { background: rgb(8 30 68 / .65); }
   color: var(--paper);
   font-weight: 600;
 }
+#notice button { min-height: 2.25rem; margin: -.25rem -.5rem -.25rem 1rem; padding: .25rem .75rem; background: none; box-shadow: inset 0 0 0 1px currentColor; color: inherit; }
 #notice:empty { display: none; }
 #notice:not(:empty) { animation: rise .18s ease-out; }
 @media (min-width: 60rem), (min-width: 40rem) and (max-height: 30rem) { #notice { bottom: 1.5rem; } }
+@media (min-width: 60rem) { #notice { right: 1.5rem; margin-right: 0; } }
 /* The buttons of a dialog are at its bottom. */
 body:has(dialog[open]) #notice { inset: 1rem 1rem auto; }
 .loading { flex: 1; justify-content: center; align-items: center; min-height: 50vh; }

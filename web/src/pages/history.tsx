@@ -108,7 +108,7 @@ function Chosen({ day, usage, value, typical, bars }: { day: Day; usage: Usage; 
 function Night({ hours, value }: { hours: Hours; value: ValueConfig }) {
   const { from, to } = config.value!.night, { count, endless, used } = nights(hours, { from, to }, now.value);
   if (!count) return null;
-  const each = amountText(used / count, value), change = <a href="#device/reading">{t`Change the hours of the night`}</a>;
+  const each = amountText(used / count, value), change = <a href="#device/meter/night">{t`Change the hours of the night`}</a>;
   if (value.kind !== 'water' && value.kind !== 'gas') return <section><h2>{t`At night`}</h2><p class="soft">{t`${each} on average between ${from} and ${to} o’clock.`}</p>{change}</section>;
   if (count >= 3 && endless === count) return <section class="message">
     <h2>{t`It never stops at night`}</h2>

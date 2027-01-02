@@ -7,7 +7,7 @@ import { get, image, post, put } from './api';
 import { demoConfig, loadDemo, onDemo } from './demo';
 import { keepLanguage } from './i18n';
 
-const PAGES = ['meter', 'reading', 'history', 'device', 'setup', 'monitor', 'start'] as const;
+const PAGES = ['meter', 'reading', 'history', 'device', 'setup', 'start'] as const;
 export type Page = typeof PAGES[number];
 
 /** Changes with what is kept: a page must not find what an older one left. */
@@ -54,11 +54,31 @@ export const received = signal(Date.now());
 
 // The first page only stays for as long as it is needed.
 if (location.hash === '#start') window.history.replaceState(null, '', '#');
-const hash = signal(location.hash.slice(1));
-/** The part of the page, after a slash, such as `wifi` in `#device/wifi`. */
+/** The addresses of before version 0.2, which people may have kept. */
+const MOVED: Record<string, string> = {
+  monitor: 'device/activity', 'device/photo': 'device/meter', 'device/pace': 'device/reading/pace', 'device/lamp': 'device/reading/lamp',
+  'device/wifi': 'device/network/wifi', 'device/name': 'device/network/name', 'device/mqtt': 'device/sending/mqtt', 'device/others': 'device/sending/influx',
+  'device/card': 'device/sending/card', 'device/pins': 'device/board/pins', 'device/power': 'device/board/power', 'device/language': 'device/board/language',
+  'device/update': 'device/board/update', 'device/backup': 'device/board/backup', 'device/demo': 'device/board/demo',
+};
+/** What the address asks for, after its `#`. */
+function asked() {
+  const name = location.hash.slice(1), moved = MOVED[name];
+  if (moved) window.history.replaceState(null, '', `#${moved}`);
+  return moved ?? name;
+}
+const hash = signal(asked());
+/** The part of the page, after a slash, such as `network` in `#device/network`. */
 export const part = computed(() => hash.value.split('/')[1] ?? '');
-/** What to show in this part, such as `models` in `#device/reading/models`. */
+/** What to show in this part, such as `wifi` in `#device/network/wifi`. */
 export const detail = computed(() => hash.value.split('/')[2] ?? '');
+/** Opens one of the lines of this part, or closes the one that is open. The way back still leads out of the part. */
+export function open(line: string) {
+  const to = [page.peek(), part.peek(), line].filter(Boolean).join('/');
+  if (unsaved.peek().length) { leaving.value = to; return; }
+  window.history.replaceState(null, '', `#${to}`);
+  hash.value = to;
+}
 export const page = computed<Page>(() => {
   const name = hash.value.split('/')[0], found = PAGES.find(page => page === name);
   // A device that has not joined a network can only be used once this is done.
@@ -120,8 +140,14 @@ async function loadReading({ last, demo }: State) {
 export const loadConfig = async () => {
   const settings = await get<Config>('config');
   keepLanguage(settings.language);
-  config.value = settings;
+  config.value = { ...settings, ...changing };
 };
+/** What was changed here and is on its way to the device: it must not come back as it was in the meantime. */
+let changing: Partial<Config> = {};
+export function setChanging(part: Partial<Config>) {
+  changing = part;
+  if (config.peek()) config.value = { ...config.peek()!, ...part };
+}
 export const refresh = async () => setState(await get<State>('state'));
 
 /** A locked device keeps its settings: that is not a failure. */
@@ -240,7 +266,7 @@ export function forgetKept() {
 
 export function start() {
   addEventListener('hashchange', () => {
-    const before = hash.value, after = location.hash.slice(1);
+    const before = hash.value, after = asked();
     if (after === before) return;
     if (unsaved.peek().length) {
       window.history.replaceState(null, '', `#${before}`);
@@ -249,8 +275,10 @@ export function start() {
     }
     places.set(before, seen);
     hash.value = after;
+    // Another line of the same part comes in sight by itself.
+    if (after.startsWith('device/') && after.split('/')[1] === before.split('/')[1]) return;
     // Back from a setting, the menu is where it was. Anything else starts at its top.
-    const place = before.startsWith(`${after}/`) ? places.get(after) ?? 0 : 0;
+    const place = after && before.startsWith(`${after}/`) ? places.get(after) ?? 0 : 0;
     requestAnimationFrame(() => scrollTo(0, place));
   });
   // The browser may already have moved when the address changes.

@@ -250,8 +250,8 @@ The models are the last step, and cannot repair a bad photo. In this order:
 
 ## Using other models
 
-Our models are the default ones, and nobody has to keep them. Under “Meter and values”, “Advanced settings”, “Other models”
-of the Device page:
+Our models are the default ones, and nobody has to keep them. In the settings, under “Reading”,
+“Models”, “Other models”:
 
 - **Download** takes a model of another author. The browser gets it from the author's own project on GitHub, always in the
   version that was tried here, and gives it to the device. Nothing of it is in this project: the licence is that of its

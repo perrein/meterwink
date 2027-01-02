@@ -1,51 +1,11 @@
-// Looking after the device: its name and password, backups.
+// Looking after the device: the way back in, backups.
 
 import { useRef, useState } from 'preact/hooks';
 import { call, get, put, type Config, type History, type State } from '../base/api';
-import { SaveBar, saveSettings, useForm } from '../parts/form';
+import { Line } from '../parts/lines';
 import { t } from '../base/i18n';
 import { loadConfig, refresh, state } from '../base/store';
-import { EraseSection } from './erase';
-import { Button, Dialog, Field, More, Toggle, download, tell } from '../parts/ui';
-
-export function NameSection({ settings }: { settings: Config }) {
-  const { form, change, text, secret: _, ...bar } = useForm({ name: settings.name });
-  return <section>
-    <form class="stack" onSubmit={e => e.preventDefault()}>
-      <Field label={t`Name on the network`}><input {...text('name', 32)} onInput={e => change({ name: e.currentTarget.value.trim().toLowerCase() })} /></Field>
-      <p class="soft">{t`The device answers at ${`http://${form.name}.local`}. Give another name to each one.`}</p>
-      <SaveBar {...bar} save={() => saveSettings(form)} />
-    </form>
-    <Password settings={settings.access} />
-    <More title={t`Advanced settings`}><TimeServer settings={settings} /></More>
-  </section>;
-}
-
-function TimeServer({ settings }: { settings: Config }) {
-  const { form, change: _, text, secret: __, ...bar } = useForm({ time_server: settings.time_server });
-  return <form class="stack" onSubmit={e => e.preventDefault()}>
-    <Field label={t`Time server`}><input {...text('time_server', 64)} placeholder="pool.ntp.org" /></Field>
-    <SaveBar {...bar} save={() => saveSettings(form)} />
-  </form>;
-}
-
-function Password({ settings }: { settings: Config['access'] }) {
-  const { form, change, text, secret, ...bar } = useForm(settings);
-  const save = async () => {
-    if (form.enabled && !settings.enabled && (form.password?.length ?? 0) < 8) throw new Error(t`Choose a password of at least 8 characters.`);
-    await saveSettings({ access: form });
-    change({ password: undefined });
-  };
-  return <form class="stack" onSubmit={e => e.preventDefault()}>
-    <Toggle label={t`Ask for a password to open this page`} value={form.enabled} set={enabled => change({ enabled })} />
-    {form.enabled && <>
-      <Field label={t`User`}><input {...text('user', 64)} /></Field>
-      <Field label={t`Password`}><input {...secret('password', settings.enabled)} /></Field>
-      <LostPassword />
-    </>}
-    <SaveBar {...bar} save={save} />
-  </form>;
-}
+import { Ask, Button, More, download, tell } from '../parts/ui';
 
 /** The way back in, for someone who stands at the device. */
 export function LostPassword() {
@@ -95,7 +55,7 @@ export function Drop({ text, touch, kind, accept, pick }: { text: string; touch:
 /** The first version was for a single value. */
 interface Backup { meter_backup: 2; config: Config; previous: State['previous']; history: History; photo: string | null }
 
-async function backup(name: string, previous: State['previous']) {
+export async function saveBackup(name: string, previous: State['previous']) {
   const [config, history, photo] = await Promise.all([
     get<Config>('config'), get<History>('history'),
     call('GET', 'reference.jpg').then(response => response.blob(), () => null),
@@ -135,19 +95,13 @@ async function restore(file: File) {
   tell(t`Backup restored`);
 }
 
-export function BackupSection({ state: { previous }, name }: { state: State; name: string }) {
+export function BackupLine({ state: { previous }, name }: { state: State; name: string }) {
   const [file, setFile] = useState<File | null>(null);
-  return <section>
-    <div class="actions"><Button kind="main" act={() => backup(name, previous)}>{t`Save a backup`}</Button></div>
+  return <Line id="backup" name={t`Backup`} quick={<Button act={() => saveBackup(name, previous)}>{t`Save`}</Button>}
+    help={t`The settings, the value, the history and the reference photo in one file. Passwords are left out.`}>
     <Drop accept=".json" text={t`Drop a backup here to restore it`} touch={t`Restore a backup`} pick={setFile} />
-    {file && <Dialog close={() => setFile(null)}>
-      <h2>{t`Restore this backup?`}</h2>
+    {file && <Ask title={t`Restore this backup?`} yes={t`Restore`} close={() => setFile(null)} act={() => restore(file)}>
       <p class="soft">{t`It replaces the settings, the value and the history of the device.`} {file.name}</p>
-      <div class="actions">
-        <Button act={() => setFile(null)}>{t`Cancel`}</Button>
-        <Button kind="main" act={async () => { await restore(file); setFile(null); }}>{t`Restore`}</Button>
-      </div>
-    </Dialog>}
-    <EraseSection save={() => backup(name, previous)} />
-  </section>;
+    </Ask>}
+  </Line>;
 }

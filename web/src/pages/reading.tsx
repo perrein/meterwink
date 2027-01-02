@@ -26,7 +26,7 @@ function Older({ reading, real }: { reading: Reading; real: boolean }) {
   return <div class="note">
     <h2>{t`This photo is not kept`}</h2>
     <p>{t`The device only keeps the last one. With a memory card, each reading can keep its own.`}</p>
-    <a href="#device/card">{t`Memory card`}</a>
+    <a href="#device/sending/card">{t`Memory card`}</a>
   </div>;
 }
 

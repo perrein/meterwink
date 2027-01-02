@@ -209,7 +209,7 @@ export function Problem({ last, photo, quiet }: { last: Last; photo?: boolean; q
       {/* The frames are on the photo that the meter is not like any more. */}
       {(!photo || !last.seen) && (last.status === 'alignment' ? <a class="button strong" href="#setup/photo">{t`Take the photo again`}</a>
         : IN_SETUP.includes(last.status) && <a class="button strong" href="#setup">{t`Change the frames`}</a>)}
-      {last.status === 'unreadable' && lost * 2 <= places.length && <a class="button" href="#device/reading">{t`Choose what is accepted`}</a>}
+      {last.status === 'unreadable' && lost * 2 <= places.length && <a class="button" href="#device/reading/rules">{t`Choose what is accepted`}</a>}
       {refused && <Button disabled={step.value !== null} act={accept}>{t`Accept ${written(read)}`}</Button>}
       <Button disabled={step.value !== null} act={readNow}>{t`Read again`}</Button>
     </div>}

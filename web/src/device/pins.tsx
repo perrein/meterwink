@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { put, type Pin, type PinRole, type State } from '../base/api';
 import { saveSettings } from '../parts/form';
 import { plain, t } from '../base/i18n';
+import { Line } from '../parts/lines';
 import { Button, Dialog, Field, Range, Row, Toggle } from '../parts/ui';
 
 const ROLES: Record<PinRole, [string, string]> = {
@@ -85,7 +86,7 @@ function Edit({ pin, others, state, close }: { pin: Pin; others: Pin[]; state: S
   </Dialog>;
 }
 
-export function PinSection({ pins, state }: { pins: Pin[]; state: State }) {
+export function PinLine({ pins, state }: { pins: Pin[]; state: State }) {
   const [edited, setEdited] = useState<Pin | null>(null);
   const free = state.free_pins.filter(place => !pins.some(pin => pin.number === place.number));
   const outputs = free.some(place => !place.input_only);
@@ -95,7 +96,9 @@ export function PinSection({ pins, state }: { pins: Pin[]; state: State }) {
     const place = free.find(place => place.input_only === isInput(role)) ?? free[0]!;
     setEdited({ number: place.number, name: '', role, inverted: isInput(role) || role === 'switched_lamp', pull: 'up', lights: 1, color: [255, 255, 255] });
   };
-  return <section>
+  const broken = state.pins.some(pin => pin.failure);
+  return <Line id="pins" name={t`Connections`} warns={broken} value={broken ? t`one does not work` : pins.map(pin => pin.name).join(', ') || t`none`}
+    help={t`Connect a lamp, a button, a relay or a contact to a free pin of the board.`}>
     {pins.length > 0 && <ul class="list">{pins.map(pin => {
       const now = state.pins.find(other => other.name === pin.name);
       const level = now?.level ?? 0, failure = now?.failure;
@@ -112,10 +115,10 @@ export function PinSection({ pins, state }: { pins: Pin[]; state: State }) {
       </li>;
     })}</ul>}
     {roles.length > 0 && <>
-      <h2>{pins.length ? t`Add another one` : t`What do you want to connect?`}</h2>
+      <h3>{pins.length ? t`Add another one` : t`What do you want to connect?`}</h3>
       <div class="choices">{roles.map(role => <Button key={role} act={() => add(role)}><strong>{ROLES[role][0]}</strong><small>{ROLES[role][1]}</small></Button>)}</div>
     </>}
     <p class="soft">{free.length ? t`Free pins: ${free.map(place => place.number).join(', ')}` : t`All the free pins of the board are used.`}</p>
     {edited && <Edit pin={edited} others={pins.filter(pin => pin !== edited)} state={state} close={() => setEdited(null)} />}
-  </section>;
+  </Line>;
 }
