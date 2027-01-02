@@ -45,7 +45,7 @@ impl Multiplier {
         ((high.wrapping_add(high >> 31) >> (-self.shift - 1)) + 1) >> 1
     }
 
-    /// Whether `apply` makes `x` smaller, as nearly all do. The code for the ESP32-S3 in `dot` only knows these.
+    /// Whether `apply` makes `x` smaller, as nearly all do. The assembly code in `dot` only knows these.
     pub fn reduces(self) -> bool {
         self.shift < 0 || self.value == 0
     }

@@ -14,7 +14,7 @@
 //! with `METER_KERNEL=portable`.
 #![allow(unsafe_code)]
 
-#[cfg(kernel = "pie")]
+#[cfg(not(kernel = "portable"))]
 use core::mem::offset_of;
 
 use crate::kernels::{Neuron, Output};
@@ -56,14 +56,14 @@ unsafe extern "C" {
     fn meter_widen(from: *const i8, to: *mut i16, count: usize);
 }
 
-#[cfg(kernel = "pie")]
+#[cfg(not(kernel = "portable"))]
 unsafe extern "C" {
     /// Reads `patch`, as many weights for each neuron, and writes one value for each.
     fn meter_pixel(job: &Job, weights: *const Block, patch: *const Block, to: *mut i8);
 }
 
 /// What `meter_pixel` needs to know of a layer.
-#[cfg(kernel = "pie")]
+#[cfg(not(kernel = "portable"))]
 #[repr(C)]
 struct Job {
     /// Without the last one of each neuron.
@@ -78,12 +78,12 @@ struct Job {
 
 /// All neurons of a layer on one patch, with their weights one after the other, for multipliers that reduce. The same
 /// as a `dot` for each, but between two sums a compiler stores and loads again most of what it needs: this takes a
-/// third off the time of a whole model.
+/// third off the time of a whole model with `pie`, and a tenth with `mac16`.
 ///
 /// It returns whether it did it. What it cannot do, and other chips, go through `dot`.
 #[inline]
 pub fn pixel(neurons: &[Neuron], out: Output, weights: &[Block], patch: &[Block], to: &mut [i8]) -> bool {
-    #[cfg(kernel = "pie")]
+    #[cfg(not(kernel = "portable"))]
     {
         const {
             assert!(size_of::<Neuron>() == 20 && offset_of!(Neuron, bias) == 0);
@@ -105,7 +105,7 @@ pub fn pixel(neurons: &[Neuron], out: Output, weights: &[Block], patch: &[Block]
         unsafe { meter_pixel(&job, weights.as_ptr(), patch.as_ptr(), to.as_mut_ptr()) };
         true
     }
-    #[cfg(not(kernel = "pie"))]
+    #[cfg(kernel = "portable")]
     {
         let _ = (neurons, out, weights, patch, to);
         false

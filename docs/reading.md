@@ -187,6 +187,9 @@ at 240 MHz, the digits of a whole reading that is in doubt take 1.2 s instead of
 | `dig-wink-large_v1_3` | 22.3 ms | 15.0 ms |
 | `ana-wink_v1_0` | 14.3 ms | 8.0 ms |
 
+The ESP32 of the ESP32-CAM computes in another way, which the ESP32-S3 can do too. Measured on an ESP32-S3, that way takes 9
+to 17 % less time than before, with exactly the same results as well.
+
 A whole reading takes longer, because of the photo. Measured on an ESP32-S3, with 5 digits that are all in doubt, no needle
 and no marker:
 
