@@ -17,6 +17,10 @@
 - **More for those who want to know:** priority, state, peak and free stack of each task, in the order you choose; least free, largest block and fragmentation of the memory; each step of a reading in milliseconds.
 - **"Save as CSV"** gives all these measures to a spreadsheet.
 
+### Faster
+
+- **The digits are read about a quarter faster on the ESP32-S3**, with exactly the same results: 1.2 s instead of 1.56 s for a reading in doubt, on the board of the project.
+
 ### Also corrected
 
 - During the demonstration, the frames and needles placed on the photo of the example are kept, and really read. They were thrown away before, and the value was always the same.

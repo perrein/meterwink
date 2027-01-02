@@ -7,12 +7,13 @@ use alloc::vec::Vec;
 use crate::dot::{self, Block, dot};
 use crate::quant::Multiplier;
 
-/// One output channel of a convolution or of a dense layer.
+/// One output channel of a convolution or of a dense layer. `dot::pixel` knows where its parts are.
+#[repr(C)]
 pub struct Neuron<'m> {
-    pub weights: &'m [i8],
     /// Includes the correction for the input zero point.
     pub bias: i32,
     pub multiplier: Multiplier,
+    pub weights: &'m [i8],
 }
 
 /// Working memory shared by all layers.
@@ -139,12 +140,16 @@ impl Conv<'_> {
     }
 
     pub fn run(&self, input: &[i8], output: &mut [i8], scratch: &mut Scratch) {
+        let reduces = self.neurons.iter().all(|neuron| neuron.multiplier.reduces());
         scratch.batches(&self.neurons, self.patch_len(), |first, batch, weights, patch| {
             let mut pixels = output.chunks_exact_mut(self.neurons.len());
             for y in 0..self.rows.output {
                 for x in 0..self.cols.output {
                     let Some(pixel) = pixels.next() else { return };
                     self.copy_patch(input, y, x, Block::values_mut(patch));
+                    if reduces && dot::pixel(batch, self.out, weights, patch, &mut pixel[first..]) {
+                        continue;
+                    }
                     let weights = weights.chunks_exact(patch.len());
                     for ((o, n), weights) in pixel[first..].iter_mut().zip(batch).zip(weights) {
                         let sum = dot(weights, patch).wrapping_add(n.bias);

@@ -178,6 +178,15 @@ Only the figure that is marked was measured on a device. The others are estimate
 firmware ran each model on a computer, then the times of three models and of whole readings on an ESP32-S3 gave the ratio
 between the two. The models that the firmware cannot run have no time here.
 
+All these times are those of version 0.1. Since version 0.2.0, the ESP32-S3 computes faster, with exactly the same results:
+at 240 MHz, the digits of a whole reading that is in doubt take 1.2 s instead of 1.56 s. One look, on one core at 240 MHz:
+
+| Model | Version 0.1 | Since 0.2.0 |
+| --- | --- | --- |
+| `dig-wink_v1_4` | 12.9 ms | 7.9 ms |
+| `dig-wink-large_v1_3` | 22.3 ms | 15.0 ms |
+| `ana-wink_v1_0` | 14.3 ms | 8.0 ms |
+
 A whole reading takes longer, because of the photo. Measured on an ESP32-S3, with 5 digits that are all in doubt, no needle
 and no marker:
 
@@ -185,11 +194,11 @@ and no marker:
 | --- | --- | --- |
 | Lamp and photo, of which 1.5 s is the wait for the lamp, a setting | 1.7 s | 1.7 s |
 | Decoding the photo | 0.4 s | 0.2 s |
-| Digits | 2.1 s | 1.5 s |
-| **Together** | **4.2 s** | **3.4 s** |
+| Digits | about 1.6 s, estimated | 1.2 s |
+| **Together** | **about 3.7 s** | **3.1 s** |
 
 With clear digits, a little more than 2 s can be expected. A reading that is refused starts again with another photo, up
-to three in all: this took 12 s on the same device, at 160 MHz.
+to three in all: this took 12 s on the same device, at 160 MHz, with version 0.1.
 
 This is why ours are the default ones. But a comparison made by the author of two of the models deserves some doubt:
 

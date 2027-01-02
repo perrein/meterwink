@@ -14,6 +14,11 @@
 //! with `METER_KERNEL=portable`.
 #![allow(unsafe_code)]
 
+#[cfg(kernel = "pie")]
+use core::mem::offset_of;
+
+use crate::kernels::{Neuron, Output};
+
 #[cfg(kernel = "mac16")]
 pub type Value = i16;
 #[cfg(not(kernel = "mac16"))]
@@ -49,6 +54,62 @@ unsafe extern "C" {
 unsafe extern "C" {
     /// Copies `count` values.
     fn meter_widen(from: *const i8, to: *mut i16, count: usize);
+}
+
+#[cfg(kernel = "pie")]
+unsafe extern "C" {
+    /// Reads `patch`, as many weights for each neuron, and writes one value for each.
+    fn meter_pixel(job: &Job, weights: *const Block, patch: *const Block, to: *mut i8);
+}
+
+/// What `meter_pixel` needs to know of a layer.
+#[cfg(kernel = "pie")]
+#[repr(C)]
+struct Job {
+    /// Without the last one of each neuron.
+    blocks: usize,
+    /// The first `Neuron`.
+    neurons: *const u8,
+    count: usize,
+    zero_point: i32,
+    min: i32,
+    max: i32,
+}
+
+/// All neurons of a layer on one patch, with their weights one after the other, for multipliers that reduce. The same
+/// as a `dot` for each, but between two sums a compiler stores and loads again most of what it needs: this takes a
+/// third off the time of a whole model.
+///
+/// It returns whether it did it. What it cannot do, and other chips, go through `dot`.
+#[inline]
+pub fn pixel(neurons: &[Neuron], out: Output, weights: &[Block], patch: &[Block], to: &mut [i8]) -> bool {
+    #[cfg(kernel = "pie")]
+    {
+        const {
+            assert!(size_of::<Neuron>() == 20 && offset_of!(Neuron, bias) == 0);
+            assert!(offset_of!(Neuron, multiplier) == 4);
+        };
+        let fits = weights.len() >= neurons.len() * patch.len() && to.len() >= neurons.len();
+        if neurons.is_empty() || patch.is_empty() || !fits {
+            return false;
+        }
+        let job = Job {
+            blocks: patch.len() - 1,
+            neurons: neurons.as_ptr().cast(),
+            count: neurons.len(),
+            zero_point: out.zero_point,
+            min: out.min.into(),
+            max: out.max.into(),
+        };
+        // SAFETY: the lengths were checked, the blocks are aligned, and `job` lives until the end.
+        unsafe { meter_pixel(&job, weights.as_ptr(), patch.as_ptr(), to.as_mut_ptr()) };
+        true
+    }
+    #[cfg(not(kernel = "pie"))]
+    {
+        let _ = (neurons, out, weights, patch, to);
+        false
+    }
 }
 
 /// The sum wraps around, as in TensorFlow Lite.

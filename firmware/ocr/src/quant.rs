@@ -2,6 +2,7 @@
 
 /// A positive real factor stored as `value * 2^(shift - 31)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(C)]
 pub struct Multiplier {
     value: i32,
     shift: i32,
@@ -34,15 +35,19 @@ impl Multiplier {
     /// operation except dense layers.
     #[inline(always)]
     pub fn apply(self, x: i32) -> i32 {
-        let left = self.shift.max(0) as u32;
-        let right = (-self.shift).max(0) as u32;
-        let product = i64::from(x.wrapping_shl(left)) * i64::from(self.value);
-        let nudge = if product >= 0 { 1i64 << 30 } else { 1 - (1i64 << 30) };
-        let high = ((product + nudge) / (1i64 << 31)) as i32;
+        // Once half a step is added, rounding down is the same as rounding to the nearest.
+        let high = |x: i32| ((i64::from(x) * i64::from(self.value) + (1 << 30)) >> 31) as i32;
+        if self.shift >= 0 {
+            return high(x.wrapping_shl(self.shift as u32));
+        }
+        // Halves go away from zero: below zero, they only do when one is taken first.
+        let high = high(x);
+        ((high.wrapping_add(high >> 31) >> (-self.shift - 1)) + 1) >> 1
+    }
 
-        let mask = ((1i64 << right) - 1) as i32;
-        let threshold = (mask >> 1) + i32::from(high < 0);
-        (high >> right) + i32::from((high & mask) > threshold)
+    /// Whether `apply` makes `x` smaller, as nearly all do. The code for the ESP32-S3 in `dot` only knows these.
+    pub fn reduces(self) -> bool {
+        self.shift < 0 || self.value == 0
     }
 
     /// `x * self`, rounded once.
@@ -80,6 +85,43 @@ mod tests {
                 assert!((f64::from(m.apply_once(x)) - f64::from(x) * real).abs() <= 0.51);
             }
         }
+    }
+
+    /// The two steps as TensorFlow Lite writes them.
+    fn slowly(m: Multiplier, x: i32) -> i32 {
+        let left = m.shift.max(0) as u32;
+        let right = (-m.shift).max(0) as u32;
+        let product = i64::from(x.wrapping_shl(left)) * i64::from(m.value);
+        let nudge = if product >= 0 { 1i64 << 30 } else { 1 - (1i64 << 30) };
+        let high = ((product + nudge) / (1i64 << 31)) as i32;
+
+        let mask = ((1i64 << right) - 1) as i32;
+        let threshold = (mask >> 1) + i32::from(high < 0);
+        (high >> right) + i32::from((high & mask) > threshold)
+    }
+
+    #[test]
+    fn same_as_tensorflow_lite() {
+        let mut seed = 1u32;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed as i32
+        };
+        for shift in -31..=8 {
+            for _ in 0..20_000 {
+                let m = Multiplier { value: next() & i32::MAX | 1 << 30, shift };
+                // Large ones, those of a layer, and those around a half.
+                let half =
+                    (((i64::from(next() % 400) * 2 + 1) << (30 - shift.min(0))) / i64::from(m.value)) as i32;
+                for x in [next(), next() >> 8, next() >> 16, half - 1, half, half + 1, i32::MIN, i32::MAX, 0]
+                {
+                    assert_eq!(m.apply(x), slowly(m, x), "{x} with {m:?}");
+                }
+            }
+        }
+        assert_eq!(Multiplier { value: 0, shift: 0 }.apply(i32::MIN), 0);
     }
 
     #[test]
