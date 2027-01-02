@@ -936,7 +936,7 @@ const french = {
   'What went wrong, and how the device came back.': 'Ce qui s’est passé, et comment l’appareil est revenu.',
   'The meter': 'Compteur',
   'Reading': 'Lecture',
-  'Sending': 'Envois',
+  'Integrations': 'Intégrations',
   'To look at': 'À voir',
   'what happened': 'ce qui s’est passé',
   'What matters is enough, except to look for a problem.': 'L’essentiel suffit, sauf pour chercher un problème.',

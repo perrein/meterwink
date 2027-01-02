@@ -162,7 +162,7 @@ settings change.
 
 ## MQTT and Home Assistant
 
-Set in the settings, under “Sending”. Home Assistant 2024.11 or later adds the meter by itself, from one message
+Set in the settings, under “Integrations”. Home Assistant 2024.11 or later adds the meter by itself, from one message
 on `homeassistant/device/<id>/config`, where `homeassistant` is a setting (`mqtt.discovery`) for those who
 changed the discovery prefix. The topics start with `meter`, which can be changed too:
 
@@ -187,7 +187,7 @@ same goes for the services below.
 | InfluxDB 1, 2 or 3 | The values that are valid, with the tag `id` for all but the first |
 | Webhook | `POST` with a list of the same JSON as MQTT, one for each value, then `PUT` with the photo if asked. The key is in the header `APIKEY` |
 
-Saving a service sends it the last reading at once, and its line in “Sending” shows the answer.
+Saving a service sends it the last reading at once, and its line in “Integrations” shows the answer.
 
 `tools/home-assistant` installs a Home Assistant for tests in Docker, with its MQTT server:
 `python start.py` starts it, and `python check.py <meter> <this computer>` connects the meter to it
@@ -298,7 +298,7 @@ a ready-made module.
 ## Memory card
 
 With a card inserted before the start, the device keeps each photo and its log for 30 days, and a table of the
-readings for good; both can be changed in the settings, under “Sending”, “Memory card”. The folder `meter` has one folder per day, with
+readings for good; both can be changed in the settings, under “Integrations”, “Memory card”. The folder `meter` has one folder per day, with
 times in UTC: `2026-12-22/053728-valid.jpg` and `2026-12-22/readings.csv`.
 
 The device reads FAT32. New cards of 64 GB and more come in exFAT: the settings then offer to format them,
@@ -413,7 +413,7 @@ demonstration also ends the use of a test photo: the device goes back to its cam
 
 ## The settings
 
-Five parts: “The meter”, “Reading”, “Sending”, “Network” and “Device”, then “Activity” and “Log”, which are only to look at.
+Five parts: “The meter”, “Reading”, “Integrations”, “Network” and “Device”, then “Activity” and “Log”, which are only to look at.
 Each setting is a line with its name and its value; what explains and changes it opens under it. A change is saved at once,
 and can be undone for some seconds. Passwords, addresses of services and the name of the device wait for their button,
 as a typing mistake there could cut something off. Every line has its address, such as `#device/reading/pace`, and the

@@ -4,7 +4,7 @@
 
 ### The settings
 
-- **Five parts instead of 17 pages:** the meter, reading, sending, network, device. "Activity" and "Log" have their own pages, just below.
+- **Five parts instead of 17 pages:** the meter, reading, integrations, network, device. "Activity" and "Log" have their own pages, just below.
 - **The state first:** each part starts with what matters, such as the time since the device was switched on, its temperature, the signal of the Wi-Fi or the last value, with buttons for what you do most often.
 - **One line for each setting:** its name and its value. What explains it only appears when you open it. What few people need is behind "More", which tells what is there.
 - **Saved at once:** no more "Save" button for most settings. "Undo" appears for a few seconds after each change. Passwords, addresses of services and the name of the device still wait for a button, as a typing mistake there could cut something off.
@@ -19,7 +19,7 @@
 
 ### Faster
 
-- **The digits are read about a quarter faster on the ESP32-S3**, with exactly the same results: 1.2 s instead of 1.56 s for a reading in doubt, on the board of the project.
+- **The digits are read about a quarter faster on the ESP32-S3**, with exactly the same results: 1.2 s instead of 1.56 s for a reading in doubt, on the board of the project. The ESP32-CAM computes about a tenth faster.
 
 ### Also corrected
 

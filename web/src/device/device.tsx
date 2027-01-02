@@ -36,7 +36,7 @@ const PARTS: Record<string, Part> = {
     fails: ({ device }) => !hasPlaces(shown.value!) || !!unseen(device),
   },
   reading: { name: t`Reading`, icon: 'scan', Content: ReadingPart, about: ({ settings }) => every(settings.interval) },
-  sending: { name: t`Sending`, icon: 'send', Content: SendingPart, about: sendingState, fails: sendingFails },
+  sending: { name: t`Integrations`, icon: 'plug', Content: SendingPart, about: sendingState, fails: sendingFails },
   network: { name: t`Network`, icon: 'network', Content: NetworkPart, about: networkState, fails: ({ device: { device } }) => !!device.wifi.refused || !!strayOf(device) },
   // A demonstration is a choice, and a new version is no problem.
   board: { name: t`Device`, icon: 'device', Content: BoardPart, about: boardState, fails: boardFails, news: ({ device }) => !!device.update.found || device.demo },

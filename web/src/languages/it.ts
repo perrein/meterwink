@@ -937,7 +937,7 @@ const italian: Texts = {
   'What went wrong, and how the device came back.': 'Che cosa è successo, e come è tornato il dispositivo.',
   'The meter': 'Contatore',
   'Reading': 'Lettura',
-  'Sending': 'Invii',
+  'Integrations': 'Integrazioni',
   'To look at': 'Da guardare',
   'what happened': 'che cosa è successo',
   'What matters is enough, except to look for a problem.': 'L’essenziale basta, tranne per cercare un problema.',

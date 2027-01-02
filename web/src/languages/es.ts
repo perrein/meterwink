@@ -938,7 +938,7 @@ const spanish: Texts = {
   'What went wrong, and how the device came back.': 'Qué pasó y cómo volvió el dispositivo.',
   'The meter': 'Contador',
   'Reading': 'Lectura',
-  'Sending': 'Envíos',
+  'Integrations': 'Integraciones',
   'To look at': 'Por revisar',
   'what happened': 'lo que ha pasado',
   'What matters is enough, except to look for a problem.': 'Lo importante basta, salvo para buscar un problema.',

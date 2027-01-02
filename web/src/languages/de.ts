@@ -938,7 +938,7 @@ const german: Texts = {
   'What went wrong, and how the device came back.': 'Was passiert ist und wie das Gerät zurückkam.',
   'The meter': 'Zähler',
   'Reading': 'Ablesung',
-  'Sending': 'Senden',
+  'Integrations': 'Integrationen',
   'To look at': 'Bitte ansehen',
   'what happened': 'was passiert ist',
   'What matters is enough, except to look for a problem.': 'Das Wichtige reicht, außer bei der Fehlersuche.',
