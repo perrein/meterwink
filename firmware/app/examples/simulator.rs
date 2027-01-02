@@ -413,7 +413,17 @@ fn look() -> Monitor {
         ("main", Some(0), 1, main, 40_156),
         ("httpd", None, 5, web, 3_100),
         ("wifi", Some(0), 23, wifi, 2_400),
-        ("live", None, 5, 1000, 420),
+        ("live", None, 5, busy(0.004, 0.0), 420),
+        ("helper", Some(1), 5, 0, 5_276),
+        ("mqtt_task", None, 5, busy(0.0002, 0.0), 3_180),
+        ("cam_task", Some(1), 23, 0, 3_276),
+        ("tiT", None, 18, busy(0.002, 1.0), 1_208),
+        ("esp_timer", Some(0), 22, busy(0.0007, 0.0), 2_520),
+        ("mdns", Some(0), 1, busy(0.0001, 0.0), 3_012),
+        ("sys_evt", Some(0), 20, 0, 1_040),
+        ("Tmr Svc", None, 1, 0, 1_364),
+        ("ipc0", Some(0), 24, 0, 520),
+        ("ipc1", Some(1), 24, 0, 512),
     ];
     let free = 60_000 + (20_000.0 * (second / 5.0).sin()) as usize;
     Monitor {

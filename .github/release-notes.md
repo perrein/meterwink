@@ -11,6 +11,12 @@
 - **What is accepted** is now one choice: normal, strict, or your own rules.
 - **The hours of the search for leaks** are shown on the 24 hours of the day.
 
+### The "Activity" page
+
+- **Both cores and the memory on the same time**, over the last 1, 5 or 15 minutes, with each reading marked. Point at the curves to see the measures of that moment, and what kept the board busy. A scale from 0 to 10 % shows what a board at rest does.
+- **More for those who want to know:** priority, state, peak and free stack of each task, in the order you choose; least free, largest block and fragmentation of the memory; each step of a reading in milliseconds.
+- **"Save as CSV"** gives all these measures to a spreadsheet.
+
 ### Also corrected
 
 - During the demonstration, the frames and needles placed on the photo of the example are kept, and really read. They were thrown away before, and the value was always the same.

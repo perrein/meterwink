@@ -118,11 +118,11 @@ const List = ({ all }: { all: Line[] }) => <ul class="lines">{all.map(({ when, d
 </Fragment>)}</ul>;
 
 /** The last lines, again after each reading. */
-export function LastLines() {
+export function LastLines({ many }: { many: number }) {
   const text = useLog(state.value?.last[0]?.time);
   return <>
     <h2>{t`Log`}</h2>
-    {text ? <List all={lines(text).slice(0, 4)} /> : text !== null && <p class="soft">{t`Nothing yet`}</p>}
+    {text ? <List all={lines(text).slice(0, many)} /> : text !== null && <p class="soft">{t`Nothing yet`}</p>}
     <a href="#device/log">{t`The whole log`}</a>
   </>;
 }

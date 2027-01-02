@@ -421,8 +421,11 @@ addresses of before version 0.2 still lead to the right one.
 
 ## Activity
 
-“Activity” in the settings shows the load of both cores and the fast memory over the last minute, the
-tasks with their load and free stack, and how long each step of the last reading took. The measures
+“Activity” in the settings shows the load of both cores and the fast memory on the same time, over the last 1, 5 or 15
+minutes, with each reading marked. Pointing at the curves tells the measures of that moment, and what kept the board
+busy. Below are the tasks with their core, priority, state, load, peak and free stack, in the order of the column that is
+chosen; the memories with the least that was ever free, the largest block and how much they are in pieces; and how long
+each step of the last reading took. “Save as CSV” gives all the measures since the page was opened. They
 come from port 81, `/monitor?<key>` with the key `live` of the state, so they also come during a
 reading. They are only taken while the page is open.
 
