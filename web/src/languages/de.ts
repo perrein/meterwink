@@ -675,6 +675,7 @@ const german: Texts = {
   'Join a network': 'Mit Netzwerk verbinden',
   'Connecting to MQTT': 'Verbinde mit MQTT',
   'Ready': 'Bereit',
+  'The new version is in place, the device restarts': 'Die neue Version ist da, das Gerät startet neu',
   'The new version works, it is kept': 'Die neue Version funktioniert und bleibt',
   'This version was not published on GitHub: it does not know where to look for the next ones.':
     'Diese Version wurde nicht auf GitHub veröffentlicht: Sie weiß nicht, wo sie nach den nächsten suchen soll.',

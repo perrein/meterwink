@@ -673,6 +673,7 @@ const spanish: Texts = {
   'Join a network': 'Conectarse a una red',
   'Connecting to MQTT': 'Conectando a MQTT',
   'Ready': 'Listo',
+  'The new version is in place, the device restarts': 'La nueva versión está lista, el dispositivo se reinicia',
   'The new version works, it is kept': 'La nueva versión funciona y se queda',
   'This version was not published on GitHub: it does not know where to look for the next ones.':
     'Esta versión no se publicó en GitHub: no sabe dónde buscar las siguientes.',

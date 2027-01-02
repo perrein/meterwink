@@ -671,6 +671,7 @@ const french = {
   'Join a network': 'Rejoindre un réseau',
   'Connecting to MQTT': 'Connexion à MQTT',
   'Ready': 'Prêt',
+  'The new version is in place, the device restarts': 'La nouvelle version est en place, l’appareil redémarre',
   'The new version works, it is kept': 'La nouvelle version marche, elle est gardée',
   'This version was not published on GitHub: it does not know where to look for the next ones.':
     'Cette version n’a pas été publiée sur GitHub\u00a0: elle ne sait pas où chercher les suivantes.',

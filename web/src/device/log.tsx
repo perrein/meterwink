@@ -63,6 +63,7 @@ const EVENTS: [RegExp, (found: string) => string][] = [
   [/^connecting to mqtt/, () => t`Connecting to MQTT`],
   [/^ready: /, () => t`Ready`],
   [/^(\d+ MHz)/, speed => t`Speed of the chip: ${speed}`],
+  [/^new firmware installed/, () => t`The new version is in place, the device restarts`],
   [/^the new firmware works/, () => t`The new version works, it is kept`],
   [/^mqtt: Connected/, () => t`Connected to MQTT`],
   [/^version (\S+) replaced version/, version => t`Version ${version} is installed`],
