@@ -311,6 +311,7 @@ const german: Texts = {
   'System events': 'Systemereignisse',
   'Timers': 'Zeitgeber',
   'Between the cores': 'Zwischen den Kernen',
+  'Checks the router': 'Prüft den Router',
   'Load the models': 'Modelle laden',
   'Open the photo': 'Foto öffnen',
   'Find the meter': 'Zähler finden',

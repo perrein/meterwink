@@ -309,6 +309,7 @@ const spanish: Texts = {
   'System events': 'Eventos del sistema',
   'Timers': 'Temporizadores',
   'Between the cores': 'Entre los núcleos',
+  'Checks the router': 'Comprueba el router',
   'Load the models': 'Cargar los modelos',
   'Open the photo': 'Abrir la foto',
   'Find the meter': 'Localizar el contador',

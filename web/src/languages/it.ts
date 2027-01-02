@@ -311,6 +311,7 @@ const italian: Texts = {
   'System events': 'Eventi di sistema',
   'Timers': 'Timer',
   'Between the cores': 'Tra i core',
+  'Checks the router': 'Controlla il router',
   'Load the models': 'Carica i modelli',
   'Open the photo': 'Apri la foto',
   'Find the meter': 'Trova il contatore',

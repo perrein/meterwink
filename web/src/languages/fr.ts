@@ -307,6 +307,7 @@ const french = {
   'System events': 'Événements du système',
   'Timers': 'Minuteries',
   'Between the cores': 'Entre les cœurs',
+  'Checks the router': 'Vérifie la box',
   'Load the models': 'Charger les modèles',
   'Open the photo': 'Ouvrir la photo',
   'Find the meter': 'Trouver le compteur',

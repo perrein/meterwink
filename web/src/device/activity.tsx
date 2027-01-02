@@ -18,7 +18,7 @@ const ROLES: Record<string, string> = {
   main: t`Readings and settings`, helper: t`Helps to read`, httpd: t`Web pages`, live: t`Live events and this page`,
   inputs: t`Buttons and status light`, sending: t`InfluxDB and webhook`, mqtt_task: t`Home Assistant`, wifi: t`Wi-Fi`,
   tiT: t`Network (TCP/IP)`, mdns: t`Name on the network`, cam_task: t`Camera`, sys_evt: t`System events`, esp_timer: t`Timers`,
-  'Tmr Svc': t`Timers`, ipc0: t`Between the cores`, ipc1: t`Between the cores`,
+  'Tmr Svc': t`Timers`, ipc0: t`Between the cores`, ipc1: t`Between the cores`, ping: t`Checks the router`,
 };
 /** Those that people know. The others are of the system. */
 const MAIN = ['main', 'helper', 'wifi', 'httpd', 'mqtt_task', 'cam_task'];
